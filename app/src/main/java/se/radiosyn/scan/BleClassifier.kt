@@ -1,0 +1,103 @@
+package se.radiosyn.scan
+
+import android.bluetooth.le.ScanRecord
+import android.os.ParcelUuid
+
+data class BleInfo(val maker: String?, val kind: String, val emoji: String)
+
+/** Gissar vad en Bluetooth LE-enhet är utifrån dess öppna annonsering. */
+object BleClassifier {
+    private val companies = mapOf(
+        0x0002 to "Intel", 0x0006 to "Microsoft", 0x000A to "Qualcomm", 0x000D to "Texas Instruments",
+        0x001D to "Qualcomm", 0x004C to "Apple", 0x0059 to "Nordic Semiconductor", 0x0075 to "Samsung",
+        0x0087 to "Garmin", 0x009E to "Bose", 0x00C4 to "LG", 0x00E0 to "Google", 0x012D to "Sony",
+        0x0157 to "Huami (Amazfit)", 0x0171 to "Amazon", 0x02E5 to "Espressif", 0x038F to "Xiaomi",
+        0x0499 to "Ruuvi",
+    )
+
+    private val services = mapOf(
+        0xFEAA to Triple("Eddystone-beacon", "📍", null),
+        0xFD6F to Triple("Smittspårning (Exposure Notification)", "🦠", null),
+        0xFE2C to Triple("Google Fast Pair (hörlurar m.m.)", "🎧", "Google"),
+        0xFEED to Triple("Tile-spårare", "🏷️", "Tile"),
+        0xFEEC to Triple("Tile-spårare", "🏷️", "Tile"),
+        0xFD5A to Triple("Samsung SmartTag", "🏷️", "Samsung"),
+        0xFE03 to Triple("Amazon-enhet (Echo m.m.)", "🔊", "Amazon"),
+        0xFE9F to Triple("Google-enhet", "🔷", "Google"),
+        0x180D to Triple("Pulsmätare", "❤️", null),
+        0x1812 to Triple("Tangentbord/mus (HID)", "⌨️", null),
+        0x181A to Triple("Miljösensor", "🌡️", null),
+        0x1809 to Triple("Termometer", "🌡️", null),
+        0x1816 to Triple("Cykelsensor", "🚲", null),
+        0x1818 to Triple("Cykel-effektmätare", "🚲", null),
+        0x1810 to Triple("Blodtrycksmätare", "🩺", null),
+        0x181D to Triple("Våg", "⚖️", null),
+    )
+
+    fun shortUuid(p: ParcelUuid): Int? {
+        val s = p.uuid.toString()
+        return if (s.startsWith("0000") && s.endsWith("-0000-1000-8000-00805f9b34fb"))
+            s.substring(4, 8).toIntOrNull(16) else null
+    }
+
+    fun classify(rec: ScanRecord?, name: String?): BleInfo {
+        var maker: String? = null
+        var kind: String? = null
+        var emoji = "🔹"
+
+        val msd = rec?.manufacturerSpecificData
+        if (msd != null) for (i in 0 until msd.size()) {
+            val id = msd.keyAt(i)
+            val d = msd.valueAt(i) ?: ByteArray(0)
+            if (maker == null) maker = companies[id] ?: "Tillverkare #%04X".format(id)
+            when (id) {
+                0x004C -> apple(d).let { kind = it.first; emoji = it.second }
+                0x0006 -> {
+                    kind = if (d.isNotEmpty() && d[0].toInt() == 0x03) "Windows Swift Pair (vill paras ihop)"
+                    else "Windows-dator / Microsoft-enhet"
+                    emoji = "💻"
+                }
+            }
+        }
+
+        val uuids = buildList {
+            rec?.serviceUuids?.forEach { add(shortUuid(it)) }
+            rec?.serviceData?.keys?.forEach { add(shortUuid(it)) }
+        }.filterNotNull()
+        for (u in uuids) {
+            val s = services[u] ?: continue
+            if (kind == null) { kind = s.first; emoji = s.second }
+            if (maker == null) maker = s.third
+        }
+
+        if (kind == null && name != null) {
+            val n = name.lowercase()
+            val guess = when {
+                listOf("buds", "airpods", "wh-", "wf-", "jbl", "beats", "headphone", "earbud", "soundcore").any { it in n } -> "Hörlurar/högtalare" to "🎧"
+                listOf("watch", "band", "fitbit", "garmin", "amazfit", "mi smart").any { it in n } -> "Klocka/aktivitetsarmband" to "⌚"
+                listOf("tv", "bravia", "chromecast", "roku").any { it in n } -> "TV / mediaspelare" to "📺"
+                listOf("car", "volvo", "bmw", "tesla", "audi", "vw ").any { it in n } -> "Bil" to "🚗"
+                listOf("keyboard", "mouse", "mx ").any { it in n } -> "Tangentbord/mus" to "⌨️"
+                listOf("phone", "galaxy", "pixel", "iphone").any { it in n } -> "Telefon" to "📱"
+                else -> null
+            }
+            if (guess != null) { kind = guess.first; emoji = guess.second }
+        }
+        return BleInfo(maker, kind ?: "Bluetooth LE-enhet", emoji)
+    }
+
+    private fun apple(d: ByteArray): Pair<String, String> {
+        if (d.isEmpty()) return "Apple-enhet" to "🍏"
+        return when (d[0].toInt() and 0xFF) {
+            0x02 -> "iBeacon" to "📍"
+            0x05 -> "AirDrop" to "📤"
+            0x07 -> "AirPods / Beats" to "🎧"
+            0x09 -> "AirPlay-mottagare (Apple TV m.m.)" to "📺"
+            0x0C -> "Handoff (iPhone/Mac används)" to "📱"
+            0x0F -> "Apple Nearby Action" to "📱"
+            0x10 -> "iPhone / iPad / Mac i närheten" to "📱"
+            0x12 -> "Hitta-nätverket (AirTag eller borttappad Apple-pryl)" to "🏷️"
+            else -> "Apple-enhet" to "🍏"
+        }
+    }
+}
