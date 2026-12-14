@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radiosyn demo</title>
+<meta name="claude:search" content="Interaktiv demo av Android-appen Radiosyn som synliggör osynliga signaler runt en telefon: WiFi, Bluetooth, mobilmaster, satelliter, datatrafik och magnetfält. En telefonram med mörk radar, kanalgrafer, himmelskarta och listor som uppdateras live med simulerad data. Liknar en wifi-analysator eller nätverksskanner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--s1:#121b2e;--s2:#18243c;--ink:#e6edf7;--dim:#8a9ab5;--wifi:#4fc3f7;--ble:#b388ff;--cl:#ff80ab;--cell:#ffd54f;--gnss:#81c784;--dns:#ff8a65;--bad:#ff5252;--good:#69f0ae}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#070c16;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(16px,4vw);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,5vw,64px);align-items:start}
+aside h1{font:700 clamp(34px,5vw,52px)/1.05 "Inter Tight",sans-serif;margin:0 0 14px}
+aside p{color:var(--dim);max-width:60ch;margin:0 0 14px}
+aside .note{font-size:13px;border-left:3px solid var(--dns);padding-left:10px;color:var(--ink)}
+aside ul{padding:0;list-style:none;margin:22px 0 0;display:grid;gap:8px}
+aside li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:15px}
+aside li b{font-weight:600}
+aside li span{color:var(--dim)}
+aside a{color:var(--wifi)}
+.phone{width:min(390px,calc(100vw - 32px));height:min(800px,calc(100vh - 40px));min-height:640px;background:#000;border-radius:46px;padding:12px;box-shadow:0 30px 80px #0009,inset 0 0 0 2px #2a3550;position:sticky;top:20px}
+.screen{background:var(--bg);border-radius:36px;height:100%;overflow:hidden;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;font-size:13px;padding:10px 26px 2px;color:var(--ink)}
+.top{padding:6px 18px 0;display:flex;align-items:baseline;gap:8px}
+.top b{font:700 22px "Inter Tight",sans-serif}.top span{font-size:13px;color:var(--dim)}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #ffffff14;padding:0 8px}
+.tabs button{flex:none;background:none;border:0;color:var(--dim);font:500 14px Inter,sans-serif;padding:12px 12px 10px;border-bottom:2px solid transparent;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--wifi)}
+.tabs button:focus-visible,.btn:focus-visible{outline:2px solid var(--wifi);outline-offset:2px}
+.view{flex:1;overflow-y:auto;padding:0 14px 24px;scrollbar-width:thin}
+.view[hidden]{display:none}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.tile{background:var(--s1);border-radius:12px;padding:9px 10px}
+.tile b{display:block;font-size:20px;line-height:1.2}.tile span{font-size:12px;color:var(--dim)}
+canvas{display:block;width:100%}
+.hint{font-size:13px;color:var(--dim);background:#18243c99;border-radius:10px;padding:10px;margin:8px 0;line-height:1.45}
+h3{font-size:17px;margin:18px 0 2px}h3+small{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
+.card{background:var(--s1);border-radius:14px;padding:11px 12px;margin:7px 0}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:12px;color:var(--dim)}
+.bar{height:6px;background:var(--s2);border-radius:3px;margin:7px 0}.bar i{display:block;height:100%;border-radius:3px;transition:width .6s}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:11px;font-weight:500;border-radius:6px;padding:2px 6px}
+.dot{width:10px;height:10px;border-radius:5px;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:4px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;vertical-align:-1px}
+.btn{background:var(--dns);color:#1a0d07;border:0;border-radius:22px;font:600 14px Inter,sans-serif;padding:0 18px;min-height:44px;cursor:pointer}
+.btn.on{background:var(--bad);color:#fff}
+.log div{padding:4px 0;border-bottom:1px solid #ffffff08}
+.big{font:700 56px/1.1 "Inter Tight",sans-serif;margin-top:14px}
+input[type=range]{width:100%;accent-color:var(--cell);min-height:44px}
+label{font-size:14px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.phone{position:static;margin:0 auto;height:760px}aside{order:2}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="phone"><div class="screen">
+  <div class="status"><span id="clock">12:00</span><span>5G ▮▮▮▯ 87 %</span></div>
+  <div class="top"><b>Radiosyn</b><span>det osynliga runt dig</span></div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-v="radar" aria-selected="true">📡 Radar</button>
+    <button role="tab" data-v="wifi">📶 WiFi</button>
+    <button role="tab" data-v="bt">🔵 Bluetooth</button>
+    <button role="tab" data-v="cell">🗼 Mobilnät</button>
+    <button role="tab" data-v="sat">🛰️ Satelliter</button>
+    <button role="tab" data-v="net">🔒 Trafik</button>
+    <button role="tab" data-v="mag">🧲 Fält</button>
+  </nav>
+
+  <section class="view" id="v-radar">
+    <div class="tiles" id="tiles"></div>
+    <canvas id="radar" style="aspect-ratio:1;margin:10px 0"></canvas>
+    <div class="legend"><span><i style="background:var(--wifi)"></i>WiFi</span><span><i style="background:var(--ble)"></i>Bluetooth LE</span><span><i style="background:var(--cl)"></i>Klassisk BT</span><span><i style="background:var(--cell)"></i>Mobilmast (ytterkant)</span></div>
+    <div class="hint">Du är pricken i mitten. Avståndet räknas fram ur signalstyrkan och är en grov uppskattning. Riktningen kan en telefon inte mäta, så vinkeln är bara utplacerad.</div>
+    <h3>Närmast dig just nu</h3><div id="near"></div>
+  </section>
+
+  <section class="view" id="v-wifi" hidden>
+    <div class="hint">Varje "kulle" är ett nätverk som sänder. Bredden är hur mycket av bandet det tar, höjden hur starkt det hörs. Där kullar överlappar trängs näten.</div>
+    <h3>2,4 GHz</h3><small id="c24"></small><canvas id="ch24" style="height:180px"></canvas>
+    <h3>5 GHz</h3><small id="c5"></small><canvas id="ch5" style="height:180px"></canvas>
+    <h3>Alla nätverk</h3><small>Starkast först</small><div id="aps"></div>
+  </section>
+
+  <section class="view" id="v-bt" hidden>
+    <div class="tiles" id="bttiles"></div>
+    <div class="hint">Telefoner, klockor, hörlurar och spårare ropar ut små "här är jag"-meddelanden flera gånger i sekunden. Appen gissar typen utifrån dem.</div>
+    <h3>Enheter runt dig</h3><small>Starkast (närmast) först</small><div id="bts"></div>
+  </section>
+
+  <section class="view" id="v-cell" hidden>
+    <div class="big" style="font-size:22px;color:var(--cell)">Telia · 5G</div>
+    <div class="sub">5 master hörs</div>
+    <div class="hint">Telefonen pratar med en mast och lyssnar på grannarna för att kunna byta. "Avstånd" kommer från Timing Advance, en riktig mätning av signalens gångtid.</div>
+    <h3>Master</h3><small>Den du är ansluten till överst</small><div id="cells"></div>
+  </section>
+
+  <section class="view" id="v-sat" hidden>
+    <div class="sub" style="margin-top:10px" id="satstat"></div>
+    <h3>Himlen ovanför dig</h3><small>Mitten = rakt upp, kanten = horisonten. Fylld = används.</small>
+    <canvas id="sky" style="aspect-ratio:1;background:var(--s1);border-radius:16px"></canvas>
+    <h3>Signalstyrka per satellit</h3><small>C/N₀ i dB-Hz, över 30 är bra</small>
+    <canvas id="cn0" style="height:110px;background:var(--s1);border-radius:12px"></canvas>
+    <h3>Satellitsystem</h3><div id="systems"></div>
+  </section>
+
+  <section class="view" id="v-net" hidden>
+    <h3>Data just nu</h3><small>Hela telefonen, krypterad trafik inräknad</small>
+    <canvas id="traffic" style="height:120px;background:var(--s1);border-radius:12px"></canvas>
+    <div class="legend" id="rates"></div>
+    <h3>Vem pratar med vem?</h3><small>DNS-insyn: vilka servrar apparna kontaktar</small>
+    <div class="hint">Innehållet är krypterat och läses aldrig. Men innan en app ansluter slår den upp adressen. Det lokala VPN:et fångar bara uppslagen. Prova knappen och öppna sedan appar i tanken.</div>
+    <button class="btn" id="vpn">Starta DNS-insyn</button>
+    <div id="apps"></div><div class="log" id="log"></div>
+  </section>
+
+  <section class="view" id="v-mag" hidden>
+    <div class="big" id="ut">48 µT</div>
+    <div id="utl" style="color:var(--good)">Normalt, mest jordens eget magnetfält</div>
+    <canvas id="magc" style="height:170px;background:var(--s1);border-radius:12px;margin-top:12px"></canvas>
+    <h3>Prova själv</h3>
+    <label for="near-ch">Flytta telefonen mot en laddare</label>
+    <input type="range" id="near-ch" min="0" max="100" value="0">
+    <div class="hint">Jordens magnetfält är ungefär 50 µT i Sverige. Allt utöver det kommer från saker runt dig: laddare, högtalare, magneter och motorer.</div>
+  </section>
+</div></div>
+
+<aside>
+  <h1>Radiosyn, i webbläsaren</h1>
+  <p>Klicka runt i flikarna på telefonen. Det här är appens riktiga gränssnitt, återskapat som en webbsida, med påhittade signaler som rör sig som riktiga gör.</p>
+  <p class="note">All data här är simulerad. På en Android-telefon visar appen de signaler som faktiskt finns runt dig.</p>
+  <ul>
+    <li><b>Radar</b><span>Allt samlat, avstånd ur signalstyrka</span></li>
+    <li><b>WiFi</b><span>Kanaler, trängsel, kryptering</span></li>
+    <li><b>Bluetooth</b><span>Enheter och gissad typ, spårare</span></li>
+    <li><b>Mobilnät</b><span>Master, band, uppmätt avstånd</span></li>
+    <li><b>Satelliter</b><span>Himmelskarta, fyra system</span></li>
+    <li><b>Trafik</b><span>Vilken app pratar med vilken server</span></li>
+    <li><b>Fält</b><span>Magnetfält från elektronik</span></li>
+  </ul>
+  <p style="margin-top:22px">Källkod: <a href="https://github.com/samanakbarian/radio">github.com/samanakbarian/radio</a></p>
+</aside>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const C={wifi:'#4fc3f7',ble:'#b388ff',cl:'#ff80ab',cell:'#ffd54f',gnss:'#81c784',dns:'#ff8a65',bad:'#ff5252',good:'#69f0ae',dim:'#8a9ab5',ink:'#e6edf7',s1:'#121b2e',s2:'#18243c'};
+const R=(a,b)=>a+Math.random()*(b-a);
+const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return h&0x7fffffff};
+const hue=s=>`hsl(${hash(s)%360} 80% 68%)`;
+const dist=(rssi,at1,n=2.5)=>Math.min(500,Math.max(.1,10**((at1-rssi)/(10*n))));
+const fd=m=>m<10?'≈ '+m.toFixed(1).replace('.',',')+' m':'≈ '+Math.round(m)+' m';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ----- simulerad data ----- */
+const aps=[
+ ['Telia-4F2A',-48,6,20,'WPA2','WiFi 6'],['Telia-4F2A-5G',-55,44,80,'WPA2','WiFi 6'],
+ ['Tele2_88C1',-63,1,20,'WPA2','WiFi 5'],['Tele2_88C1_5G',-70,100,80,'WPA3','WiFi 6'],
+ ['ASUS_RT-AX58U',-67,11,40,'WPA3','WiFi 6'],['Comhem-71B3',-74,6,20,'WPA2','WiFi 5'],
+ ['Gästnät',-58,11,20,'Öppet','WiFi 6'],['(dolt nätverk)',-81,1,20,'WPA2','WiFi 4'],
+ ['Bredband2-7C',-77,52,40,'WPA2','WiFi 5'],['DIRECT-HP-LaserJet',-84,6,20,'WPA2','WiFi 4'],
+ ['Galaxy A54 hotspot',-71,149,80,'WPA3','WiFi 6'],['Ownit-31',-88,13,20,'WEP (osäkert!)','Äldre']
+].map(([s,r,ch,w,sec,std],i)=>({s,base:r,r,ch,w,sec,std,id:'w'+i+s,band:ch>14?'5 GHz':'2,4 GHz'}));
+const bts=[
+ ['AirPods Pro','AirPods / Beats','🎧','Apple',-52,0],[null,'iPhone / iPad / Mac i närheten','📱','Apple',-60,0],
+ [null,'Hitta-nätverket (AirTag eller borttappad Apple-pryl)','🏷️','Apple',-71,0],['Galaxy Watch6','Klocka/aktivitetsarmband','⌚','Samsung',-66,0],
+ ['LAPTOP-K3','Windows-dator / Microsoft-enhet','💻','Microsoft',-74,0],[null,'Google Fast Pair (hörlurar m.m.)','🎧','Google',-79,0],
+ ['JBL Flip 6','Ljud/video (hörlurar, högtalare, bil)','🎧',null,-69,1],['Mi Band 8','Klocka/aktivitetsarmband','⌚','Xiaomi',-83,0],
+ [null,'Tile-spårare','🏷️','Tile',-88,0],['Volvo XC40','Bil','🚗',null,-90,1],[null,'Bluetooth LE-enhet','🔹','Nordic Semiconductor',-86,0]
+].map(([n,k,e,m,r,cl],i)=>({n,k,e,m,base:r,r,cl,id:'b'+i,addr:Array.from({length:6},()=>Math.floor(R(0,256)).toString(16).toUpperCase().padStart(2,'0')).join(':'),pk:Math.floor(R(20,400)),t0:Date.now()-R(5e3,9e4)}));
+const cells=[
+ {t:'5G NR',reg:1,op:'Telia',band:'n78 (3,5 GHz)',base:-92,d:null,x:'Cell-ID (NCI) 4781223851 · PCI 311 · SS-RSRP -92 dBm · SINR 14 dB'},
+ {t:'4G LTE',reg:1,op:'Telia',band:'B20 (800 MHz)',base:-86,d:1328,x:'Mast (eNB) 81442, sektor 2 · PCI 188 · Område (TAC) 1205 · RSRP -101 dBm · SNR 11 dB'},
+ {t:'4G LTE',reg:0,op:'Telia',band:'B3 (1800 MHz)',base:-97,d:null,x:'PCI 54 · EARFCN 1300'},
+ {t:'4G LTE',reg:0,op:'Telia',band:'B7 (2600 MHz)',base:-104,d:null,x:'PCI 412 · EARFCN 3050'},
+ {t:'4G LTE',reg:0,op:'Telia',band:'B28 (700 MHz)',base:-109,d:null,x:'PCI 97 · EARFCN 9360'}
+].map(c=>({...c,r:c.base}));
+const SYS=[['GPS (USA)','🇺🇸','#4fc3f7',9],['Galileo (EU)','🇪🇺','#ffd54f',8],['GLONASS (Ryssland)','🇷🇺','#ff8a65',6],['BeiDou (Kina)','🇨🇳','#ff5252',7]];
+const sats=SYS.flatMap(([s,f,c,n])=>Array.from({length:n},(_,i)=>({s,f,c,sv:Math.floor(R(1,36)),az:R(0,360),el:R(5,85),cn:R(18,44),da:R(-.02,.02)})));
+sats.forEach(s=>s.used=s.cn>28);
+const DNSAPPS=[
+ ['Instagram',['i.instagram.com','graph.instagram.com','scontent-arn2-1.cdninstagram.com','graph.facebook.com']],
+ ['Spotify',['apresolve.spotify.com','spclient.wg.spotify.com','audio-ak.spotifycdn.com']],
+ ['Väder',['api.met.no','app-measurement.com','googleads.g.doubleclick.net','pagead2.googlesyndication.com']],
+ ['Google Play-tjänster',['play.googleapis.com','firebaseinstallations.googleapis.com','mtalk.google.com']],
+ ['Chrome',['www.svt.se','www.google.com','fonts.gstatic.com','www.google-analytics.com']],
+ ['SVT Play',['api.svt.se','svt-vod-5a.akamaized.net','tracking.svt.se']]];
+const tr=d=>/doubleclick|googlesyndication|google-analytics|app-measurement|facebook|tracking|ads\./.test(d);
+let rx=[],tx=[],mag=[],log=[],vpn=false;
+
+/* ----- canvas-hjälp ----- */
+function ctx(cv){const r=cv.getBoundingClientRect();if(!r.width)return null;const d=devicePixelRatio||1;
+ if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);return [x,r.width,r.height]}
+function line(cv,series,lo,hi,cap){const g=ctx(cv);if(!g)return;const[x,w,h]=g;
+ x.strokeStyle='#ffffff10';for(let k=1;k<4;k++){x.beginPath();x.moveTo(0,h*k/4);x.lineTo(w,h*k/4);x.stroke()}
+ const all=series.flatMap(s=>s[0]);if(!all.length)return;const H=hi??Math.max(...all,1);
+ for(const[v,col]of series){if(v.length<2)continue;const dx=w/(cap-1),x0=w-(v.length-1)*dx;x.strokeStyle=col;x.lineWidth=2;x.beginPath();
+  v.forEach((y,i)=>{const yy=h-Math.min(1,Math.max(0,(y-lo)/(H-lo)))*h*.92-4;i?x.lineTo(x0+i*dx,yy):x.moveTo(x0,yy)});x.stroke()}}
+
+/* ----- radar ----- */
+const frac=d=>Math.min(1,Math.max(0,Math.log(d/.3)/Math.log(150/.3)));
+let sweep=0;
+function blips(){return [
+ ...aps.map(a=>({id:a.id,l:a.s,sub:`WiFi · ${a.band} · ${a.r} dBm`,d:dist(a.r,-38,3),c:C.wifi,z:3+(a.r+100)/12})),
+ ...bts.map(b=>({id:b.id,l:b.n||b.k,sub:`${b.e} ${b.k} · ${b.r} dBm`,d:dist(b.r,-59),c:b.cl?C.cl:C.ble,z:3+(b.r+100)/12})),
+ ...cells.map((c,i)=>({id:'c'+i,far:1,c:C.cell,z:5}))]}
+function drawRadar(){const g=ctx($('radar'));if(!g)return;const[x,w,h]=g;const cx=w/2,cy=h/2,r=Math.min(w,h)/2*.94;
+ const gr=x.createRadialGradient(cx,cy,0,cx,cy,r);gr.addColorStop(0,'#13304a');gr.addColorStop(1,'#0b1220');x.fillStyle=gr;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+ x.font='9px Inter';for(const d of[1,3,10,30,100]){const rr=r*frac(d);x.strokeStyle='#ffffff1a';x.beginPath();x.arc(cx,cy,rr,0,7);x.stroke();x.fillStyle='#8a9ab5aa';x.fillText(d+' m',cx+4,cy-rr+11)}
+ x.strokeStyle='#ffffff10';x.beginPath();x.moveTo(cx-r,cy);x.lineTo(cx+r,cy);x.moveTo(cx,cy-r);x.lineTo(cx,cy+r);x.stroke();
+ for(let k=0;k<40;k++){x.fillStyle=`rgba(105,240,174,${.12*(1-k/40)})`;const a=(sweep-(k+1)*1.5)*Math.PI/180;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,r,a,a+.028);x.fill()}
+ const sa=sweep*Math.PI/180;x.strokeStyle='#69f0ae99';x.lineWidth=1.5;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+r*Math.cos(sa),cy+r*Math.sin(sa));x.stroke();x.lineWidth=1;
+ for(const b of blips()){const a=hash(b.id)%360,rad=a*Math.PI/180,rr=b.far?r*.97:r*frac(b.d);const px=cx+rr*Math.cos(rad),py=cy+rr*Math.sin(rad);
+  const diff=((sweep-a)%360+360)%360,gl=.3+.7*Math.exp(-diff/50);x.globalAlpha=gl;x.fillStyle=b.c;
+  if(b.far){x.beginPath();x.moveTo(px,py-b.z);x.lineTo(px-b.z,py+b.z*.8);x.lineTo(px+b.z,py+b.z*.8);x.fill()}
+  else{x.globalAlpha=gl*.3;x.beginPath();x.arc(px,py,b.z*2.2,0,7);x.fill();x.globalAlpha=gl;x.beginPath();x.arc(px,py,b.z,0,7);x.fill()}}
+ x.globalAlpha=1;x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,5,0,7);x.fill()}
+
+/* ----- WiFi-kanaler ----- */
+function chart(cv,list,lo,hi,ticks){const g=ctx(cv);if(!g)return;const[x,w,h]=g;x.fillStyle=C.s1;x.beginPath();x.roundRect(0,0,w,h,12);x.fill();
+ const L=34,B=h-18,T=18,W=w-L-8,X=c=>L+(c-lo)/(hi-lo)*W,Y=r=>B-Math.min(75,Math.max(0,r+100))/75*(B-T);
+ x.font='9px Inter';x.fillStyle=C.dim;for(const db of[-90,-70,-50,-30]){x.strokeStyle='#ffffff10';x.beginPath();x.moveTo(L,Y(db));x.lineTo(w,Y(db));x.stroke();x.fillText(db,4,Y(db)+3)}
+ for(const t of ticks)x.fillText(t,X(t)-5,B+13);
+ const top=new Set([...list].sort((a,b)=>b.r-a.r).slice(0,6).map(a=>a.id));
+ for(const a of[...list].sort((a,b)=>a.r-b.r)){const c=hue(a.id),hw=a.w/10,cc=a.ch+(a.w>20&&a.ch>14?(a.w/10-2):0),yt=Y(a.r);
+  x.beginPath();x.moveTo(X(cc-hw),B);x.bezierCurveTo(X(cc-hw*.7),yt,X(cc-hw*.4),yt,X(cc),yt);x.bezierCurveTo(X(cc+hw*.4),yt,X(cc+hw*.7),yt,X(cc+hw),B);
+  x.fillStyle=c;x.globalAlpha=.16;x.fill();x.globalAlpha=1;x.strokeStyle=c;x.lineWidth=1.5;x.stroke();x.lineWidth=1;
+  if(top.has(a.id)){x.fillStyle=c;const t=a.s.slice(0,14),tw=x.measureText(t).width;x.fillText(t,Math.min(w-tw,Math.max(L,X(cc)-tw/2)),yt-4)}}}
+
+/* ----- himmel ----- */
+function drawSky(){const g=ctx($('sky'));if(!g)return;const[x,w,h]=g;const cx=w/2,cy=h/2,r=Math.min(w,h)/2*.84;
+ x.strokeStyle='#ffffff1a';for(const e of[0,30,60]){x.beginPath();x.arc(cx,cy,r*(90-e)/90,0,7);x.stroke()}
+ x.font='bold 12px Inter';x.fillStyle=C.dim;x.fillText('N',cx-4,cy-r-8);x.fillText('S',cx-4,cy+r+16);x.fillText('Ö',cx+r+6,cy+4);x.fillText('V',cx-r-16,cy+4);
+ x.font='8px Inter';for(const s of sats){const rr=r*(90-s.el)/90,a=s.az*Math.PI/180,px=cx+rr*Math.sin(a),py=cy-rr*Math.cos(a),d=4+s.cn/8;
+  x.fillStyle=x.strokeStyle=s.c;x.lineWidth=1.5;x.beginPath();x.arc(px,py,d,0,7);s.used?x.fill():x.stroke();x.fillText(s.sv,px+d+1,py-d)}
+ const g2=ctx($('cn0'));if(!g2)return;const[y,w2,h2]=g2;const L=[...sats].sort((a,b)=>a.s.localeCompare(b.s)||a.sv-b.sv),bw=w2/L.length;
+ L.forEach((s,i)=>{const hh=Math.min(1,s.cn/50)*h2*.95;y.fillStyle=s.c;y.globalAlpha=s.used?1:.4;y.fillRect(i*bw+bw*.15,h2-hh,bw*.7,hh)});y.globalAlpha=1}
+
+/* ----- listor ----- */
+const tag=(t,c)=>`<span class="tag" style="color:${c};background:${c}26">${t}</span>`;
+const bar=(v,lo,hi,c)=>`<div class="bar"><i style="width:${Math.max(2,Math.min(100,(v-lo)/(hi-lo)*100))}%;background:${c}"></i></div>`;
+const q=r=>r>=-50?'Utmärkt':r>=-65?'Bra':r>=-75?'OK':'Svag';
+function lists(){
+ const B=blips().filter(b=>!b.far).sort((a,b)=>a.d-b.d).slice(0,10);
+ $('near').innerHTML=B.map(b=>`<div class="row" style="padding:5px 0"><span class="dot" style="background:${b.c}"></span><div class="grow"><div class="name" style="font-weight:400;font-size:14px">${b.l}</div><div class="sub">${b.sub}</div></div><span style="font-size:13px;color:${b.c}">${fd(b.d)}</span></div>`).join('');
+ const dnsMin=log.filter(e=>Date.now()-e.t<6e4).length;
+ $('tiles').innerHTML=[['WiFi-sändare',aps.length,C.wifi],['Bluetooth',bts.length,C.ble],['Mobilmaster',cells.length,C.cell],['Satelliter',sats.length,C.gnss],['Uppslag/min',dnsMin,C.dns],['Data ↓',(rx.at(-1)||0).toFixed(0)+' KB/s',C.ink]].map(([l,v,c])=>`<div class="tile"><b style="color:${c}">${v}</b><span>${l}</span></div>`).join('');
+ const sa=[...aps].sort((a,b)=>b.r-a.r);
+ $('c24').textContent=aps.filter(a=>a.band=='2,4 GHz').length+' sändare · räcker långt, men trångt';
+ $('c5').textContent=aps.filter(a=>a.band=='5 GHz').length+' sändare · snabbare, kortare räckvidd';
+ $('aps').innerHTML=sa.map(a=>`<div class="card"><div class="row"><span class="dot" style="background:${hue(a.id)}"></span><span class="name grow" style="${a.s[0]=='('?'color:'+C.dim:''}">${a.s}</span><span style="font-size:13px;color:${C.wifi}">${a.r} dBm</span></div>${bar(a.r,-100,-30,C.wifi)}<div class="tags">${tag(a.band,C.wifi)}${tag('Kanal '+a.ch,C.dim)}${tag(a.w+' MHz',C.dim)}${tag(a.std,C.dim)}${tag(a.sec,/Öppet|WEP/.test(a.sec)?C.bad:C.good)}</div><div class="sub" style="margin-top:4px">${q(a.r)} signal · ${fd(dist(a.r,-38,3))}</div></div>`).join('');
+ const trk=bts.filter(b=>/AirTag|Tile|SmartTag/.test(b.k)).length;
+ $('bttiles').innerHTML=[['Bluetooth LE',bts.filter(b=>!b.cl).length,C.ble],['Klassisk BT',bts.filter(b=>b.cl).length,C.cl],['Spårare',trk,C.dns]].map(([l,v,c])=>`<div class="tile"><b style="color:${c}">${v}</b><span>${l}</span></div>`).join('');
+ $('bts').innerHTML=[...bts].sort((a,b)=>b.r-a.r).map(b=>{const c=b.cl?C.cl:C.ble;return `<div class="card"><div class="row"><span style="font-size:22px">${b.e}</span><div class="grow"><div class="name" style="${b.n?'':'color:'+C.dim}">${b.n||'Namnlös enhet'}</div><div class="sub">${b.k}</div></div><div style="text-align:right"><div style="font-size:13px;color:${c}">${b.r} dBm</div><div class="sub">${fd(dist(b.r,-59))}</div></div></div>${bar(b.r,-100,-35,c)}<div class="tags">${tag(b.cl?'Klassisk':'LE',c)}${b.m?tag(b.m,C.dim):''}</div><div class="sub" style="font-size:11px;margin-top:4px">${b.addr} · ${b.pk} signaler · sedd i ${Math.round((Date.now()-b.t0)/1e3)} s</div></div>`}).join('');
+ $('cells').innerHTML=cells.map(c=>`<div class="card"><div class="row"><span style="font-size:22px">🗼</span><div class="grow"><div class="row"><b>${c.t}</b>${c.reg?tag('Ansluten',C.good):tag('Granne',C.dim)}</div><div class="sub">${c.op} · ${c.band}</div></div><span style="font-size:13px;color:${C.cell}">${c.r} dBm</span></div>${bar(c.r,-130,-50,C.cell)}${c.d?`<div style="font-size:13px;color:${C.cell};margin-top:6px">📏 Ca ${(c.d/1000).toFixed(1).replace('.',',')} km till masten</div>`:''}<div class="sub" style="font-size:11px;margin-top:4px">${c.x}</div></div>`).join('');
+ $('satstat').textContent=`${sats.length} satelliter hörs, ${sats.filter(s=>s.used).length} används för din position · ± 4 m`;
+ $('systems').innerHTML=SYS.map(([s,f,c])=>{const l=sats.filter(x=>x.s==s);return `<div class="card"><div class="row"><span style="font-size:22px">${f}</span><div class="grow"><b style="color:${c}">${s}</b><div class="sub">${l.length} hörs · ${l.filter(x=>x.used).length} används</div></div></div></div>`}).join('');
+ $('rates').innerHTML=`<span><i style="background:${C.wifi}"></i>In ${(rx.at(-1)||0).toFixed(0)} KB/s</span><span><i style="background:${C.dns}"></i>Ut ${(tx.at(-1)||0).toFixed(0)} KB/s</span>`;
+ const by={};log.forEach(e=>{(by[e.a]??=[]).push(e)});
+ const ap=Object.entries(by).sort((a,b)=>b[1].length-a[1].length);
+ $('apps').innerHTML=ap.length?`<h3>Appar</h3><small>${log.length} uppslag · ${log.filter(e=>tr(e.d)).length} mot spårnings-/annonstjänster</small>`+ap.map(([a,l])=>{const ds=[...new Set(l.map(e=>e.d))],t=ds.filter(tr).length;return `<div class="card"><div class="row"><span class="name grow">${a}</span>${t?tag(t+' spårare',C.bad):''}${tag(l.length+' uppslag',C.dns)}</div><div class="sub" style="margin-top:4px">${ds.slice(0,5).join(' · ')}</div></div>`}).join(''):'';
+ $('log').innerHTML=log.length?'<h3>Senaste uppslag</h3>'+log.slice(0,40).map(e=>`<div><div class="row"><span class="sub" style="font-size:11px">${new Date(e.t).toLocaleTimeString('sv-SE')}</span><span class="name grow" style="font-weight:400;font-size:13px;${tr(e.d)?'color:'+C.bad:''}">${e.d}</span><span class="sub" style="font-size:11px">A</span></div><div class="sub" style="font-size:11px">${e.a} → ${e.ip}</div></div>`).join(''):'';
+}
+
+/* ----- simulering ----- */
+let mt=0,nearCh=0;
+function tick(){
+ for(const a of aps)a.r=Math.round(a.base+R(-3,3));
+ for(const b of bts){b.r=Math.round(b.base+R(-6,6));b.pk+=Math.floor(R(3,12))}
+ for(const c of cells)c.r=Math.round(c.base+R(-3,3));
+ for(const s of sats){s.az=(s.az+s.da+360)%360;s.cn=Math.min(48,Math.max(12,s.cn+R(-1.5,1.5)));s.used=s.cn>28}
+ const burst=Math.random()<.15;rx=[...rx,burst?R(300,2400):R(2,40)].slice(-120);tx=[...tx,burst?R(40,300):R(1,12)].slice(-120);
+ if(vpn)for(let k=0;k<Math.floor(R(0,4));k++){const[a,ds]=DNSAPPS[Math.floor(R(0,DNSAPPS.length))],d=ds[Math.floor(R(0,ds.length))];
+  log=[{t:Date.now(),a,d,ip:`${Math.floor(R(13,216))}.${Math.floor(R(0,255))}.${Math.floor(R(0,255))}.${Math.floor(R(1,254))}`},...log].slice(0,300)}
+ $('clock').textContent=new Date().toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});
+ lists();draw();
+}
+function magTick(){mt+=.05;const v=48+Math.sin(mt)*1.2+R(-.8,.8)+nearCh**2/40*(1+.15*Math.sin(mt*20));mag=[...mag,v].slice(-300);
+ const[l,c]=v<70?['Normalt, mest jordens eget magnetfält',C.good]:v<200?['Förhöjt, elektronik eller magnet i närheten',C.cell]:['Mycket starkt, en magnet eller motor alldeles intill!',C.bad];
+ $('ut').textContent=Math.round(v)+' µT';$('ut').style.color=c;$('utl').textContent=l;$('utl').style.color=c;
+ if(!$('v-mag').hidden)line($('magc'),[[mag,c]],0,Math.max(100,Math.max(...mag)*1.1),300)}
+function draw(){const v=document.querySelector('.view:not([hidden])').id;
+ if(v=='v-wifi'){chart($('ch24'),aps.filter(a=>a.band=='2,4 GHz'),-1,15,[1,6,11,13]);chart($('ch5'),aps.filter(a=>a.band=='5 GHz'),28,172,[36,52,100,116,132,149,165])}
+ if(v=='v-sat')drawSky();
+ if(v=='v-net')line($('traffic'),[[rx,C.wifi],[tx,C.dns]],0,null,120)}
+function frame(){sweep=(sweep+(reduce?0:1.5))%360;if(!$('v-radar').hidden)drawRadar();requestAnimationFrame(frame)}
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ for(const x of $('tabs').children)x.setAttribute('aria-selected',x===b);
+ for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-'+b.dataset.v;
+ try{localStorage.setItem('rs-tab',b.dataset.v)}catch{}draw();if(b.dataset.v==='radar')drawRadar()});
+$('vpn').addEventListener('click',()=>{vpn=!vpn;$('vpn').textContent=vpn?'Stoppa DNS-insyn':'Starta DNS-insyn';$('vpn').classList.toggle('on',vpn);lists()});
+$('near-ch').addEventListener('input',e=>nearCh=+e.target.value);
+const ro=new ResizeObserver(()=>{draw();drawRadar()});ro.observe(document.querySelector('.screen'));
+
+for(let i=0;i<60;i++){rx.push(R(2,40));tx.push(R(1,12))}
+try{const t=localStorage.getItem('rs-tab');if(t)document.querySelector(`[data-v="${t}"]`)?.click()}catch{}
+tick();setInterval(tick,1000);setInterval(magTick,50);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
