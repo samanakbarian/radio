@@ -65,7 +65,10 @@ class GuardService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
+        try { begin() } catch (_: Exception) { stopSelf(); START_NOT_STICKY }
+
+    private fun begin(): Int {
         Notif.channels(this)
         val n = Notif.ongoing(this)
         val started = try {
@@ -135,8 +138,10 @@ class GuardService : Service() {
         val all = ConcurrentHashMap<String, BtDevice>()
         fun cb(m: ConcurrentHashMap<String, BtDevice>) = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val a = result.device.address ?: return
-                m[a] = BluetoothScanner.fromScan(result, m[a])
+                runCatching {
+                    val a = result.device.address ?: return
+                    m[a] = BluetoothScanner.fromScan(result, m[a])
+                }
             }
         }
         val trCb = cb(tr); val allCb = cb(all)

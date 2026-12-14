@@ -16,6 +16,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -131,7 +133,42 @@ fun App() {
 }
 
 @Composable
-private fun DetailsLayer() = DetailHost()
+private fun DetailsLayer() {
+    DetailHost()
+    CrashReport()
+}
+
+/** Visar felrapporten från förra kraschen, med en knapp för att kopiera den. */
+@Composable
+private fun CrashReport() {
+    val ctx = LocalContext.current
+    val file = remember { RadiosynApp.crashFile(ctx) }
+    var text by remember { mutableStateOf(runCatching { if (file.exists()) file.readText() else null }.getOrNull()) }
+    val t = text ?: return
+    fun close() { runCatching { file.delete() }; text = null }
+    AlertDialog(
+        onDismissRequest = { close() },
+        title = { Text("Appen kraschade förra gången") },
+        text = {
+            Column {
+                Text("Kopiera felrapporten och skicka den till utvecklaren, så går felet att rätta.", fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    t, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 13.sp,
+                    modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()).background(Pal.surface).padding(8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Radiosyn felrapport", t))
+                close()
+            }) { Text("Kopiera") }
+        },
+        dismissButton = { TextButton(onClick = { close() }) { Text("Stäng") } },
+    )
+}
 
 @Composable
 private fun Banner(text: String, action: String, onClick: () -> Unit) {

@@ -25,8 +25,10 @@ data class CellTower(
     val details: List<String>,
     val distanceM: Int?,
     val freqMhz: Int? = null,
+    val dup: Int = 0,
 ) {
-    val key get() = "$tech|$ident|$band"
+    /** Unik nyckel; grannmaster utan cell-id kan annars se likadana ut. */
+    val key get() = "$tech|$ident|$band|$registered" + if (dup > 0) "#$dup" else ""
 }
 
 class CellScanner : Scanner {
@@ -65,8 +67,13 @@ class CellScanner : Scanner {
     }
 
     private fun publish(list: List<CellInfo>) {
+        val seen = HashMap<String, Int>()
         cells.value = list.mapNotNull { runCatching { convert(it) }.getOrNull() }
             .sortedWith(compareByDescending<CellTower> { it.registered }.thenByDescending { it.dbm ?: -200 })
+            .map { c ->
+                val n = seen.getOrDefault(c.key, 0); seen[c.key] = n + 1
+                if (n > 0) c.copy(dup = n) else c
+            }
         cells.value.forEach { c -> c.dbm?.let { SignalHistory.add("c:" + c.key, it.toFloat()) } }
         status.value = if (list.isEmpty()) "Ingen mastinformation (inget SIM eller flygplansläge?)"
         else "${list.size} master hörs"

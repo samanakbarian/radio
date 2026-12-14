@@ -126,7 +126,7 @@ fun ProtectScreen() {
         }
 
         if (suspects.isNotEmpty()) item { SectionTitle("Följer med dig", "Spårare som setts på flera platser där du varit") }
-        items(suspects, key = { "s" + it.addr }) { g ->
+        items(suspects.distinctBy { it.addr }, key = { "s" + it.addr }) { g ->
             TrackerCard(g, Pal.bad,
                 onFind = { finding = g },
                 onIgnore = { scope.launch(Dispatchers.IO) { Db.get(ctx).ignore(g.addr, g.kind); refresh++ } })
@@ -136,7 +136,7 @@ fun ProtectScreen() {
             SectionTitle("Spårare runt dig just nu", "${liveTrackers.size} hörs")
             if (liveTrackers.isEmpty()) Hint("Inga spårare hörs just nu. Tips: AirTags nära sin ägare byter adress var 15:e minut, så samma pryl kan dyka upp flera gånger.")
         }
-        items(liveTrackers, key = { "l" + it.address }) { d ->
+        items(liveTrackers.distinctBy { it.address }, key = { "l" + it.address }) { d ->
             InfoCard(onClick = { Details.open(Detail.Bt(d.address)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.emoji, fontSize = 22.sp)
@@ -152,7 +152,7 @@ fun ProtectScreen() {
 
         val others = groups.filter { !it.suspicious }
         if (others.isNotEmpty()) item { SectionTitle("Sedda senaste 3 timmarna", "Inte misstänkta än") }
-        items(others.take(15), key = { "o" + it.addr }) { g ->
+        items(others.distinctBy { it.addr }.take(15), key = { "o" + it.addr }) { g ->
             TrackerCard(g, Pal.dns, onFind = { finding = g },
                 onIgnore = { scope.launch(Dispatchers.IO) { Db.get(ctx).ignore(g.addr, g.kind); refresh++ } })
         }

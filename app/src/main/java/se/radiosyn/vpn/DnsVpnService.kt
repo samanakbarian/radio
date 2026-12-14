@@ -55,7 +55,8 @@ class DnsVpnService : VpnService() {
         try { b.addDisallowedApplication(packageName) } catch (_: PackageManager.NameNotFoundException) {}
 
         runCatching { Blocklist.allowed = Db.get(this).allowed() }
-        val fd = b.establish() ?: run { stopSelf(); return START_NOT_STICKY }
+        val fd = try { b.establish() } catch (_: Exception) { null }
+            ?: run { running.value = false; stopSelf(); return START_NOT_STICKY }
         tun = fd
         running.value = true
         thread = Thread({ loop(fd) }, "dns-vpn").also { it.start() }
@@ -109,7 +110,11 @@ class DnsVpnService : VpnService() {
         val payload = pkt.copyOfRange(ihl + 8, minOf(ihl + udpLen, total))
         val q = Dns.question(payload)
 
-        pool.execute {
+        pool.execute { runCatching { forward(q, payload, srcIp, srcPort, dstIp, out) } }
+    }
+
+    private fun forward(q: Dns.Question?, payload: ByteArray, srcIp: ByteArray, srcPort: Int, dstIp: ByteArray, out: FileOutputStream) {
+        run {
             val uid = try {
                 getSystemService(ConnectivityManager::class.java).getConnectionOwnerUid(
                     OsConstants.IPPROTO_UDP,
@@ -127,7 +132,7 @@ class DnsVpnService : VpnService() {
                     synchronized(out) { out.write(reply) }
                 }
                 DnsLog.add(this, DnsEntry(System.currentTimeMillis(), uid, app, q!!.name, q.type, emptyList(), true, rule?.company, blocked = true))
-                return@execute
+                return
             }
             try {
                 DatagramSocket().use { s ->

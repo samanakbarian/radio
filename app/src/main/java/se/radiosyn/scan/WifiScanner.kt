@@ -52,7 +52,7 @@ class WifiScanner : Scanner {
     private var wm: WifiManager? = null
     private var job: Job? = null
     private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = read()
+        override fun onReceive(c: Context, i: Intent) { runCatching { read() } }
     }
 
     override fun start(ctx: Context) {

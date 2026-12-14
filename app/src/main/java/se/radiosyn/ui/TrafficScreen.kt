@@ -73,7 +73,7 @@ fun TrafficScreen() {
                 SectionTitle("Appar", "${entries.size} uppslag · $trackers mot spårnings-/annonstjänster")
             }
         }
-        items(perApp.take(20), key = { "app" + it.first }) { (app, list, domains) ->
+        items(perApp.distinctBy { it.first }.take(20), key = { "app" + it.first }) { (app, list, domains) ->
             val tr = domains.count { DnsLog.isTracker(it) }
             InfoCard(onClick = { Details.open(Detail.App(app)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,7 +87,7 @@ fun TrafficScreen() {
             }
         }
         if (entries.isNotEmpty()) item { SectionTitle("Senaste uppslag", "Tryck på en rad för att se vad tjänsten gör") }
-        items(entries.take(150), key = { "e" + it.time + it.domain + it.type + it.uid }) { e ->
+        items(entries.take(150)) { e ->
             Column(Modifier.fillMaxWidth().clickable { Details.open(Detail.Domain(e.domain)) }.padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(fmtTime(e.time), fontSize = 11.sp, color = Pal.dim)

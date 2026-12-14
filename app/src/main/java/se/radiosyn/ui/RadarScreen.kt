@@ -132,7 +132,7 @@ fun RadarScreen() {
             Hint("Tryck på en prick för att se vad det är. Du är pricken i mitten. Avståndet räknas fram ur signalstyrkan och är en grov uppskattning – väggar och kroppar dämpar. Riktningen kan en telefon inte mäta, så vinkeln är bara utplacerad för att prickarna inte ska krocka.")
             SectionTitle("Närmast dig just nu")
         }
-        items(blips.filter { !it.far }.sortedBy { it.dist }.take(12), key = { it.id }) { b ->
+        items(blips.filter { !it.far }.distinctBy { it.id }.sortedBy { it.dist }.take(12), key = { it.id }) { b ->
             Row(Modifier.fillMaxWidth().clickable { b.detail?.let { Details.open(it) } }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Legend(b.color, "")
                 Column(Modifier.weight(1f)) {

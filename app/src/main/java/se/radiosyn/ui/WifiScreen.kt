@@ -54,7 +54,7 @@ fun WifiScreen() {
             }
             SectionTitle("Alla nätverk", "Starkast först · tryck för detaljer")
         }
-        items(aps, key = { it.bssid + it.freq }) { ApRow(it) }
+        items(aps.distinctBy { it.bssid + it.freq }, key = { it.bssid + it.freq }) { ApRow(it) }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }

@@ -97,7 +97,7 @@ fun GnssScreen() {
             }
             SectionTitle("Satellitsystem", "Tryck för att se varje satellit")
         }
-        items(groups, key = { it.first }) { (sys, list) ->
+        items(groups.distinctBy { it.first }, key = { it.first }) { (sys, list) ->
             InfoCard(onClick = { Details.open(Detail.SatSystem(sys)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(list.first().flag, fontSize = 22.sp)

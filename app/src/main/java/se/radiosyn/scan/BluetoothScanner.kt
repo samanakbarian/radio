@@ -58,8 +58,8 @@ class BluetoothScanner : Scanner {
     private val jobs = mutableListOf<Job>()
 
     private val cb = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult) = onBle(result)
-        override fun onBatchScanResults(results: MutableList<ScanResult>) = results.forEach { onBle(it) }
+        override fun onScanResult(callbackType: Int, result: ScanResult) { runCatching { onBle(result) } }
+        override fun onBatchScanResults(results: MutableList<ScanResult>) { results.forEach { runCatching { onBle(it) } } }
         override fun onScanFailed(errorCode: Int) {
             status.value = "Bluetooth-sökningen misslyckades (kod $errorCode)"
         }
@@ -67,7 +67,7 @@ class BluetoothScanner : Scanner {
 
     private val classicReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == BluetoothDevice.ACTION_FOUND) onClassic(i)
+            if (i.action == BluetoothDevice.ACTION_FOUND) runCatching { onClassic(i) }
         }
     }
 

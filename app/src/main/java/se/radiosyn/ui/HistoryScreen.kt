@@ -94,15 +94,15 @@ fun HistoryScreen() {
         }
         if (d != null && d.newWifi.isNotEmpty()) {
             item { SectionTitle("Nya WiFi-nät senaste dygnet", "Ställen du passerat, eller en granne med ny router") }
-            items(d.newWifi.take(10), key = { "n" + it.bssid }) { w -> WifiRow(w, Pal.dns) }
+            items(d.newWifi.distinctBy { it.bssid }.take(10), key = { "n" + it.bssid }) { w -> WifiRow(w, Pal.dns) }
         }
         if (d != null && d.regular.isNotEmpty()) {
             item { SectionTitle("Dina vanliga grannar", "WiFi-nät som funnits runt dig minst tre dagar") }
-            items(d.regular.take(10), key = { "r" + it.bssid }) { w -> WifiRow(w, Pal.wifi) }
+            items(d.regular.distinctBy { it.bssid }.take(10), key = { "r" + it.bssid }) { w -> WifiRow(w, Pal.wifi) }
         }
         if (d != null && d.days.isNotEmpty()) {
             item { SectionTitle("Dag för dag") }
-            items(d.days, key = { "d" + it.day }) { day -> DayRow(day, d.days.maxOf { it.avgBt ?: 0.0 }) }
+            items(d.days.distinctBy { it.day }, key = { "d" + it.day }) { day -> DayRow(day, d.days.maxOf { it.avgBt ?: 0.0 }) }
         }
         item {
             Spacer(Modifier.height(16.dp))
