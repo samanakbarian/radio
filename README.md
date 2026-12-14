@@ -3,14 +3,18 @@
 Android-app som synliggör de osynliga signalerna runt dig:
 
 - **Radar** – alla sändare samlade, med uppskattat avstånd
+- **Skydd** – spårarvakt i bakgrunden som larmar om en okänd AirTag, Tile, SmartTag eller Google-spårare följer med dig; "varmare/kallare" för att hitta den; spärr av kända annons- och spårningstjänster; integritetsrapport per företag och app
 - **WiFi** – nätverk, kanaler, kryptering och trängsel
 - **Bluetooth** – enheter i närheten och gissad typ (AirTag, hörlurar, klockor …)
 - **Mobilnät** – master, band, signal och avstånd via Timing Advance
 - **Satelliter** – himmelskarta över GPS, Galileo, GLONASS, BeiDou
 - **Trafik** – datatrafik live, DNS-insyn via lokalt VPN (vilken app kontaktar vilken server), data per app
+- **Historik** – enheter över tid, nya och vanliga WiFi-nät, statistik dag för dag (sparas lokalt i 30 dagar)
 - **Fält** – magnetfält från elektronik
 
-Innehållet i krypterad trafik läses aldrig; bara öppna signaler och den egna telefonens adressuppslag visas.
+Innehållet i krypterad trafik läses aldrig; bara öppna signaler och den egna telefonens adressuppslag visas. All historik stannar i telefonen.
+
+En webbdemo med simulerad data finns i `demo/index.html`.
 
 ## Bygga
 

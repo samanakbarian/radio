@@ -28,7 +28,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import se.radiosyn.data.Prefs
+import se.radiosyn.guard.GuardService
 import se.radiosyn.ui.*
+
+val startTab = MutableStateFlow<String?>(null)
 
 object Perms {
     val needed: Array<String> = buildList {
@@ -36,7 +41,7 @@ object Perms {
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
         add(Manifest.permission.READ_PHONE_STATE)
         if (Build.VERSION.SDK_INT >= 31) { add(Manifest.permission.BLUETOOTH_SCAN); add(Manifest.permission.BLUETOOTH_CONNECT) }
-        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.NEARBY_WIFI_DEVICES); add(Manifest.permission.POST_NOTIFICATIONS) }
     }.toTypedArray()
 
     fun missing(ctx: Context) = needed.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
@@ -46,14 +51,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        startTab.value = intent?.getStringExtra("tab")
         setContent { RadiosynTheme { App() } }
     }
 
-    override fun onStart() { super.onStart(); Hub.start(this) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        startTab.value = intent.getStringExtra("tab")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Hub.start(this)
+        if (Prefs.guardOn(this) && !GuardService.running.value) runCatching { GuardService.start(this) }
+    }
     override fun onStop() { super.onStop(); Hub.stop() }
 }
 
-private val tabs = listOf("📡 Radar", "📶 WiFi", "🔵 Bluetooth", "🗼 Mobilnät", "🛰️ Satelliter", "🔒 Trafik", "🧲 Fält")
+private val tabs = listOf("📡 Radar", "🛡️ Skydd", "📶 WiFi", "🔵 Bluetooth", "🗼 Mobilnät", "🛰️ Satelliter", "🔒 Trafik", "📈 Historik", "🧲 Fält")
 
 @Composable
 fun App() {
@@ -76,6 +91,8 @@ fun App() {
     }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val wanted by startTab.collectAsState()
+    LaunchedEffect(wanted) { if (wanted == "skydd") { tab = 1; startTab.value = null } }
     Column(Modifier.fillMaxSize().background(Pal.bg).systemBarsPadding()) {
         Row(Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp), verticalAlignment = Alignment.Bottom) {
             Text("Radiosyn", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Pal.text)
@@ -99,11 +116,13 @@ fun App() {
         Box(Modifier.weight(1f)) {
             when (tab) {
                 0 -> RadarScreen()
-                1 -> WifiScreen()
-                2 -> BluetoothScreen()
-                3 -> CellScreen()
-                4 -> GnssScreen()
-                5 -> TrafficScreen()
+                1 -> ProtectScreen()
+                2 -> WifiScreen()
+                3 -> BluetoothScreen()
+                4 -> CellScreen()
+                5 -> GnssScreen()
+                6 -> TrafficScreen()
+                7 -> HistoryScreen()
                 else -> FieldScreen()
             }
         }

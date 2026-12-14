@@ -1,7 +1,10 @@
 package se.radiosyn.vpn
 
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import se.radiosyn.data.Blocklist
+import se.radiosyn.data.Db
 
 data class DnsEntry(
     val time: Long,
@@ -11,26 +14,21 @@ data class DnsEntry(
     val type: String,
     val answers: List<String>,
     val ok: Boolean,
-    val tracker: Boolean,
-)
+    val company: String?,
+    val blocked: Boolean = false,
+) {
+    val tracker get() = company != null
+}
 
 object DnsLog {
     val entries = MutableStateFlow<List<DnsEntry>>(emptyList())
 
-    fun add(e: DnsEntry) = entries.update { (listOf(e) + it).take(500) }
+    fun add(ctx: Context, e: DnsEntry) {
+        entries.update { (listOf(e) + it).take(500) }
+        runCatching { Db.get(ctx).insertDns(e.time, e.app, e.domain, e.company, e.blocked) }
+    }
+
     fun clear() { entries.value = emptyList() }
 
-    private val trackerHints = listOf(
-        "doubleclick", "googlesyndication", "google-analytics", "googleadservices", "app-measurement",
-        "googletagmanager", "adservice", "crashlytics", "appsflyer", "adjust.com", "adjust.io", "branch.io",
-        "scorecardresearch", "facebook.com", "facebook.net", "fbcdn", "graph.instagram", "tiktokv",
-        "applovin", "unityads", "ironsrc", "mopub", "criteo", "taboola", "outbrain", "amplitude",
-        "mixpanel", "segment.io", "onesignal", "hotjar", "newrelic", "bugsnag", "sentry.io",
-        "telemetry", "analytics", "tracking", "metrics", "ads.", "adsystem", "advert",
-    )
-
-    fun isTracker(domain: String): Boolean {
-        val d = domain.lowercase()
-        return trackerHints.any { it in d }
-    }
+    fun isTracker(domain: String) = Blocklist.match(domain) != null
 }

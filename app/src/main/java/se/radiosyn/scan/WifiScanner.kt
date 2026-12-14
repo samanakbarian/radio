@@ -83,40 +83,41 @@ class WifiScanner : Scanner {
             status.value = "Saknar platsbehörighet – ge appen tillgång till plats"; return
         }
         val nowUs = SystemClock.elapsedRealtime() * 1000
-        aps.value = list.map { r -> convert(r, nowUs) }.sortedByDescending { it.rssi }
+        aps.value = list.map { r ->
+            @Suppress("DEPRECATION")
+            fromResult(r, (r.SSID ?: "").removeSurrounding("\""), nowUs)
+        }.sortedByDescending { it.rssi }
         lastScan.value = System.currentTimeMillis()
         status.value = if (list.isEmpty()) "Inga nätverk ännu – är Plats påslagen?" else "${list.size} sändare hittade"
     }
 
-    private fun convert(r: ScanResult, nowUs: Long): WifiAp {
-        @Suppress("DEPRECATION")
-        val raw = (r.SSID ?: "").removeSurrounding("\"")
-        val width = when (r.channelWidth) {
-            ScanResult.CHANNEL_WIDTH_40MHZ -> 40
-            ScanResult.CHANNEL_WIDTH_80MHZ -> 80
-            ScanResult.CHANNEL_WIDTH_160MHZ, ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> 160
-            5 -> 320
-            else -> 20
-        }
-        val ch = channelOf(r.frequency)
-        val center = if (width > 20 && r.centerFreq0 > 0) channelOf(r.centerFreq0) else ch
-        return WifiAp(
-            ssid = raw.ifEmpty { "(dolt nätverk)" },
-            hidden = raw.isEmpty(),
-            bssid = r.BSSID ?: "",
-            rssi = r.level,
-            freq = r.frequency,
-            channel = ch,
-            centerChannel = center,
-            band = bandOf(r.frequency),
-            widthMhz = width,
-            security = securityOf(r.capabilities ?: ""),
-            standard = if (Build.VERSION.SDK_INT >= 30) standardOf(r.wifiStandard) else "",
-            ageSec = ((nowUs - r.timestamp) / 1_000_000).toInt().coerceAtLeast(0),
-        )
-    }
-
     companion object {
+        fun fromResult(r: ScanResult, raw: String, nowUs: Long = SystemClock.elapsedRealtime() * 1000): WifiAp {
+            val width = when (r.channelWidth) {
+                ScanResult.CHANNEL_WIDTH_40MHZ -> 40
+                ScanResult.CHANNEL_WIDTH_80MHZ -> 80
+                ScanResult.CHANNEL_WIDTH_160MHZ, ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> 160
+                5 -> 320
+                else -> 20
+            }
+            val ch = channelOf(r.frequency)
+            val center = if (width > 20 && r.centerFreq0 > 0) channelOf(r.centerFreq0) else ch
+            return WifiAp(
+                ssid = raw.ifEmpty { "(dolt nätverk)" },
+                hidden = raw.isEmpty(),
+                bssid = r.BSSID ?: "",
+                rssi = r.level,
+                freq = r.frequency,
+                channel = ch,
+                centerChannel = center,
+                band = bandOf(r.frequency),
+                widthMhz = width,
+                security = securityOf(r.capabilities ?: ""),
+                standard = if (Build.VERSION.SDK_INT >= 30) standardOf(r.wifiStandard) else "",
+                ageSec = ((nowUs - r.timestamp) / 1_000_000).toInt().coerceAtLeast(0),
+            )
+        }
+
         fun channelOf(f: Int): Int = when {
             f == 2484 -> 14
             f in 2400..2500 -> (f - 2407) / 5

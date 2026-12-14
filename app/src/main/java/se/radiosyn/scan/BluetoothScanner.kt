@@ -37,6 +37,8 @@ data class BtDevice(
     val firstSeen: Long,
     val lastSeen: Long,
     val packets: Int,
+    val tracker: Boolean = false,
+    val separated: Boolean = false,
 ) {
     val distance get() = estDistance(rssi, txPower?.let { it - 41 } ?: -59)
 }
@@ -107,34 +109,42 @@ class BluetoothScanner : Scanner {
         if (map.isNotEmpty()) status.value = "${map.size} enheter hörs just nu"
     }
 
-    @SuppressLint("MissingPermission")
-    private fun safeName(d: BluetoothDevice): String? = try { d.name } catch (_: SecurityException) { null }
+    companion object {
+        @SuppressLint("MissingPermission")
+        fun safeName(d: BluetoothDevice): String? = try { d.name } catch (_: SecurityException) { null }
+
+        /** Gör om ett BLE-svar till en enhet; [prev] används för att jämna ut signalstyrkan. */
+        fun fromScan(r: ScanResult, prev: BtDevice?): BtDevice {
+            val rec = r.scanRecord
+            val name = rec?.deviceName ?: safeName(r.device)
+            val info = BleClassifier.classify(rec, name)
+            val now = System.currentTimeMillis()
+            return BtDevice(
+                address = r.device.address,
+                name = name ?: prev?.name,
+                rssi = prev?.let { (it.rssi * 0.6 + r.rssi * 0.4).toInt() } ?: r.rssi,
+                classic = false,
+                maker = info.maker,
+                kind = info.kind,
+                emoji = info.emoji,
+                txPower = rec?.txPowerLevel?.takeIf { it in -100..20 },
+                connectable = r.isConnectable,
+                firstSeen = prev?.firstSeen ?: now,
+                lastSeen = now,
+                packets = (prev?.packets ?: 0) + 1,
+                tracker = info.tracker,
+                separated = info.separated,
+            )
+        }
+    }
 
     private fun onBle(r: ScanResult) {
-        val rec = r.scanRecord
         val addr = r.device.address ?: return
-        val name = rec?.deviceName ?: safeName(r.device)
-        val info = BleClassifier.classify(rec, name)
-        val tx = rec?.txPowerLevel?.takeIf { it in -100..20 }
-        val now = System.currentTimeMillis()
         val prev = map[addr]
         if (prev?.classic == true) {
-            map[addr] = prev.copy(rssi = r.rssi, lastSeen = now, packets = prev.packets + 1); return
+            map[addr] = prev.copy(rssi = r.rssi, lastSeen = System.currentTimeMillis(), packets = prev.packets + 1); return
         }
-        map[addr] = BtDevice(
-            address = addr,
-            name = name ?: prev?.name,
-            rssi = prev?.let { (it.rssi * 0.6 + r.rssi * 0.4).toInt() } ?: r.rssi,
-            classic = false,
-            maker = info.maker,
-            kind = info.kind,
-            emoji = info.emoji,
-            txPower = tx,
-            connectable = r.isConnectable,
-            firstSeen = prev?.firstSeen ?: now,
-            lastSeen = now,
-            packets = (prev?.packets ?: 0) + 1,
-        )
+        map[addr] = fromScan(r, prev)
     }
 
     private fun onClassic(i: Intent) {

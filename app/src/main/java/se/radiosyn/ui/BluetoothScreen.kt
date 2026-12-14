@@ -17,7 +17,7 @@ fun BluetoothScreen() {
     val devs by Hub.bt.devices.collectAsState()
     val status by Hub.bt.status.collectAsState()
     val now = System.currentTimeMillis()
-    val trackers = devs.count { "AirTag" in it.kind || "Tile" in it.kind || "SmartTag" in it.kind }
+    val trackers = devs.count { it.tracker }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         item {
@@ -50,6 +50,8 @@ fun BluetoothScreen() {
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Tag(if (d.classic) "Klassisk" else "LE", if (d.classic) Pal.classic else Pal.ble)
+                    if (d.tracker) Tag("Spårare", Pal.dns)
+                    if (d.separated) Tag("Borta från ägaren", Pal.bad)
                     d.maker?.let { Tag(it, Pal.dim) }
                     if (d.connectable) Tag("Anslutningsbar", Pal.dim)
                 }

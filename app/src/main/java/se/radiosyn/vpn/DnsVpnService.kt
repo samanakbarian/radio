@@ -7,6 +7,9 @@ import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import kotlinx.coroutines.flow.MutableStateFlow
+import se.radiosyn.data.Blocklist
+import se.radiosyn.data.Db
+import se.radiosyn.data.Prefs
 import se.radiosyn.scan.AppNames
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -51,6 +54,7 @@ class DnsVpnService : VpnService() {
             .setMetered(false)
         try { b.addDisallowedApplication(packageName) } catch (_: PackageManager.NameNotFoundException) {}
 
+        runCatching { Blocklist.allowed = Db.get(this).allowed() }
         val fd = b.establish() ?: run { stopSelf(); return START_NOT_STICKY }
         tun = fd
         running.value = true
@@ -114,6 +118,17 @@ class DnsVpnService : VpnService() {
                 )
             } catch (_: Exception) { -1 }
             val app = AppNames.label(this, uid)
+            val rule = q?.let { Blocklist.match(it.name) }
+            val block = q != null && Prefs.blockOn(this) && Blocklist.shouldBlock(q.name) != null
+            if (block) {
+                // Svara själv "finns inte" – appen kommer aldrig fram till spårningstjänsten.
+                runCatching {
+                    val reply = udpPacket(dstIp, 53, srcIp, srcPort, nxdomain(payload))
+                    synchronized(out) { out.write(reply) }
+                }
+                DnsLog.add(this, DnsEntry(System.currentTimeMillis(), uid, app, q!!.name, q.type, emptyList(), true, rule?.company, blocked = true))
+                return@execute
+            }
             try {
                 DatagramSocket().use { s ->
                     protect(s)
@@ -125,17 +140,27 @@ class DnsVpnService : VpnService() {
                     val resp = rb.copyOf(rp.length)
                     val reply = udpPacket(dstIp, 53, srcIp, srcPort, resp)
                     synchronized(out) { out.write(reply) }
-                    if (q != null) DnsLog.add(
+                    if (q != null) DnsLog.add(this,
                         DnsEntry(System.currentTimeMillis(), uid, app, q.name, q.type, Dns.answers(resp),
-                            Dns.rcode(resp) == 0, DnsLog.isTracker(q.name))
+                            Dns.rcode(resp) == 0, rule?.company)
                     )
                 }
             } catch (_: Exception) {
-                if (q != null) DnsLog.add(
-                    DnsEntry(System.currentTimeMillis(), uid, app, q.name, q.type, emptyList(), false, DnsLog.isTracker(q.name))
+                if (q != null) DnsLog.add(this,
+                    DnsEntry(System.currentTimeMillis(), uid, app, q.name, q.type, emptyList(), false, rule?.company)
                 )
             }
         }
+    }
+
+    /** Ett DNS-svar med "domänen finns inte" (NXDOMAIN) för frågan [q]. */
+    private fun nxdomain(q: ByteArray): ByteArray {
+        val qEnd = (Dns.readName(q, 12).second + 4).coerceAtMost(q.size)
+        val r = q.copyOf(qEnd)
+        r[2] = (0x80 or (q[2].toInt() and 0x79)).toByte() // QR=1, behåll opcode + RD
+        r[3] = 0x83.toByte()                               // RA=1, RCODE=3
+        for (i in 6 until 12) r[i] = 0                     // inga svar/auktoriteter/extra
+        return r
     }
 
     private fun udpPacket(src: ByteArray, sPort: Int, dst: ByteArray, dPort: Int, data: ByteArray): ByteArray {

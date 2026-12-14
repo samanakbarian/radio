@@ -3,7 +3,7 @@ package se.radiosyn.scan
 import android.bluetooth.le.ScanRecord
 import android.os.ParcelUuid
 
-data class BleInfo(val maker: String?, val kind: String, val emoji: String)
+data class BleInfo(val maker: String?, val kind: String, val emoji: String, val tracker: Boolean = false, val separated: Boolean = false)
 
 /** Gissar vad en Bluetooth LE-enhet är utifrån dess öppna annonsering. */
 object BleClassifier {
@@ -44,6 +44,8 @@ object BleClassifier {
         var maker: String? = null
         var kind: String? = null
         var emoji = "🔹"
+        var tracker = false
+        var separated = false
 
         val msd = rec?.manufacturerSpecificData
         if (msd != null) for (i in 0 until msd.size()) {
@@ -51,7 +53,15 @@ object BleClassifier {
             val d = msd.valueAt(i) ?: ByteArray(0)
             if (maker == null) maker = companies[id] ?: "Tillverkare #%04X".format(id)
             when (id) {
-                0x004C -> apple(d).let { kind = it.first; emoji = it.second }
+                0x004C -> {
+                    apple(d).let { kind = it.first; emoji = it.second }
+                    if (d.isNotEmpty() && (d[0].toInt() and 0xFF) == 0x12) {
+                        tracker = true
+                        // Lång nyckel (25 byte) = skild från ägaren; kort = ägaren är nära.
+                        separated = d.size >= 2 && (d[1].toInt() and 0xFF) >= 0x19
+                        kind = if (separated) "AirTag / Hitta-pryl borta från sin ägare" else "AirTag / Hitta-pryl nära sin ägare"
+                    }
+                }
                 0x0006 -> {
                     kind = if (d.isNotEmpty() && d[0].toInt() == 0x03) "Windows Swift Pair (vill paras ihop)"
                     else "Windows-dator / Microsoft-enhet"
@@ -64,7 +74,16 @@ object BleClassifier {
             rec?.serviceUuids?.forEach { add(shortUuid(it)) }
             rec?.serviceData?.keys?.forEach { add(shortUuid(it)) }
         }.filterNotNull()
+        // Googles Hitta-nätverk (Find Hub): Eddystone-tjänstdata med ramtyp 0x40/0x41
+        rec?.serviceData?.entries?.firstOrNull { shortUuid(it.key) == 0xFEAA }?.value?.let { sd ->
+            val frame = sd.firstOrNull()?.toInt()?.and(0xFF)
+            if (frame == 0x40 || frame == 0x41) {
+                tracker = true; separated = frame == 0x41; emoji = "🏷️"
+                kind = if (separated) "Google-spårare borta från sin ägare" else "Google-spårare (Hitta-nätverket)"
+            }
+        }
         for (u in uuids) {
+            if (u == 0xFEED || u == 0xFEEC || u == 0xFD5A) tracker = true
             val s = services[u] ?: continue
             if (kind == null) { kind = s.first; emoji = s.second }
             if (maker == null) maker = s.third
@@ -83,7 +102,7 @@ object BleClassifier {
             }
             if (guess != null) { kind = guess.first; emoji = guess.second }
         }
-        return BleInfo(maker, kind ?: "Bluetooth LE-enhet", emoji)
+        return BleInfo(maker, kind ?: "Bluetooth LE-enhet", emoji, tracker, separated)
     }
 
     private fun apple(d: ByteArray): Pair<String, String> {
@@ -96,7 +115,7 @@ object BleClassifier {
             0x0C -> "Handoff (iPhone/Mac används)" to "📱"
             0x0F -> "Apple Nearby Action" to "📱"
             0x10 -> "iPhone / iPad / Mac i närheten" to "📱"
-            0x12 -> "Hitta-nätverket (AirTag eller borttappad Apple-pryl)" to "🏷️"
+            0x12 -> "Hitta-nätverket" to "🏷️"
             else -> "Apple-enhet" to "🍏"
         }
     }

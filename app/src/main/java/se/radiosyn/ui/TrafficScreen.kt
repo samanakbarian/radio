@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import se.radiosyn.Hub
 import se.radiosyn.scan.AppUsage
@@ -34,13 +36,9 @@ fun TrafficScreen() {
     val rx by Hub.traffic.rxKBs.collectAsState()
     val tx by Hub.traffic.txKBs.collectAsState()
 
-    val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) ctx.startService(Intent(ctx, DnsVpnService::class.java))
-    }
-    fun startVpn() {
-        val i = VpnService.prepare(ctx)
-        if (i != null) vpnLauncher.launch(i) else ctx.startService(Intent(ctx, DnsVpnService::class.java))
-    }
+    val startVpn = rememberVpnStarter()
+    val scope = rememberCoroutineScope()
+    var allowed by remember { mutableStateOf(se.radiosyn.data.Blocklist.allowed) }
     fun stopVpn() = ctx.startService(Intent(ctx, DnsVpnService::class.java).setAction(DnsVpnService.ACTION_STOP))
 
     val perApp = remember(entries) {
@@ -97,10 +95,27 @@ fun TrafficScreen() {
                     Text(e.domain, fontSize = 13.sp, color = if (e.tracker) Pal.bad else Pal.text, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(e.type, fontSize = 11.sp, color = Pal.dim)
                 }
-                Text(
-                    e.app + (e.answers.firstOrNull()?.let { " → $it" } ?: if (!e.ok) " · inget svar" else ""),
-                    fontSize = 11.sp, color = Pal.dim, maxLines = 1
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        e.app + (e.company?.let { " · $it" } ?: "") +
+                            (if (e.blocked) " · spärrad" else e.answers.firstOrNull()?.let { " → $it" } ?: if (!e.ok) " · inget svar" else ""),
+                        fontSize = 11.sp, color = if (e.blocked) Pal.good else Pal.dim, maxLines = 1, modifier = Modifier.weight(1f)
+                    )
+                    if (e.tracker) {
+                        val d = e.domain.lowercase().trimEnd('.')
+                        val isAllowed = d in allowed
+                        Text(
+                            if (isAllowed) "Spärra igen" else "Tillåt",
+                            fontSize = 11.sp, color = Pal.wifi,
+                            modifier = Modifier.clickable {
+                                scope.launch(Dispatchers.IO) {
+                                    se.radiosyn.data.Db.get(ctx).setAllowed(d, !isAllowed)
+                                    allowed = se.radiosyn.data.Blocklist.allowed
+                                }
+                            }.padding(start = 8.dp, top = 6.dp, bottom = 6.dp)
+                        )
+                    }
+                }
             }
         }
         item {
