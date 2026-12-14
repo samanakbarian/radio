@@ -127,7 +127,11 @@ fun App() {
             }
         }
     }
+    DetailsLayer()
 }
+
+@Composable
+private fun DetailsLayer() = DetailHost()
 
 @Composable
 private fun Banner(text: String, action: String, onClick: () -> Unit) {

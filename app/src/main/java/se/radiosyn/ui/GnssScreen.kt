@@ -2,6 +2,8 @@ package se.radiosyn.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,8 +49,21 @@ fun GnssScreen() {
         item {
             Text(status, fontSize = 13.sp, color = Pal.dim, modifier = Modifier.padding(top = 10.dp))
             fix?.let { Text("Din position räknas fram med ± ${it.accuracy.toInt()} m precision", fontSize = 13.sp, color = Pal.gnss) }
-            SectionTitle("Himlen ovanför dig", "Mitten = rakt upp, kanten = horisonten. Fylld = används.")
-            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Pal.surface)) {
+            SectionTitle("Himlen ovanför dig", "Mitten = rakt upp, kanten = horisonten. Fylld = används. Tryck på en satellit.")
+            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Pal.surface)
+                .pointerInput(sats) {
+                    detectTapGestures { tap ->
+                        val c = Offset(size.width / 2f, size.height / 2f); val r = minOf(size.width, size.height) / 2f * 0.86f
+                        sats.filter { it.elevation >= 0 }.minByOrNull { s ->
+                            val rr = r * (90 - s.elevation) / 90f; val a = Math.toRadians(s.azimuth.toDouble())
+                            (Offset(c.x + rr * sin(a).toFloat(), c.y - rr * cos(a).toFloat()) - tap).getDistance()
+                        }?.let { s ->
+                            val rr = r * (90 - s.elevation) / 90f; val a = Math.toRadians(s.azimuth.toDouble())
+                            if ((Offset(c.x + rr * sin(a).toFloat(), c.y - rr * cos(a).toFloat()) - tap).getDistance() < 40.dp.toPx())
+                                Details.open(Detail.Sat(s.key))
+                        }
+                    }
+                }) {
                 val c = center; val r = size.minDimension / 2 * 0.86f
                 for (el in listOf(0, 30, 60)) drawCircle(Color.White.copy(alpha = 0.1f), r * (90 - el) / 90f, c, style = Stroke(1f))
                 drawLine(Color.White.copy(alpha = 0.06f), Offset(c.x - r, c.y), Offset(c.x + r, c.y))
@@ -80,10 +95,10 @@ fun GnssScreen() {
                     drawRect(if (s.used) col else col.copy(alpha = 0.4f), Offset(i * bw + bw * 0.15f, size.height - h), Size(bw * 0.7f, h))
                 }
             }
-            SectionTitle("Satellitsystem")
+            SectionTitle("Satellitsystem", "Tryck för att se varje satellit")
         }
         items(groups, key = { it.first }) { (sys, list) ->
-            InfoCard {
+            InfoCard(onClick = { Details.open(Detail.SatSystem(sys)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(list.first().flag, fontSize = 22.sp)
                     Spacer(Modifier.width(10.dp))

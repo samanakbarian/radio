@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import se.radiosyn.Hub
+import se.radiosyn.data.SignalHistory
 import se.radiosyn.Scanner
 import se.radiosyn.estDistance
 
@@ -31,6 +32,7 @@ data class WifiAp(
     val security: String,
     val standard: String,
     val ageSec: Int,
+    val caps: String = "",
 ) {
     val distance get() = estDistance(rssi, -38, 3.0)
     val quality get() = when {
@@ -87,6 +89,7 @@ class WifiScanner : Scanner {
             @Suppress("DEPRECATION")
             fromResult(r, (r.SSID ?: "").removeSurrounding("\""), nowUs)
         }.sortedByDescending { it.rssi }
+        aps.value.forEach { SignalHistory.add("w:" + it.bssid, it.rssi.toFloat(), 5_000) }
         lastScan.value = System.currentTimeMillis()
         status.value = if (list.isEmpty()) "Inga nätverk ännu – är Plats påslagen?" else "${list.size} sändare hittade"
     }
@@ -115,6 +118,7 @@ class WifiScanner : Scanner {
                 security = securityOf(r.capabilities ?: ""),
                 standard = if (Build.VERSION.SDK_INT >= 30) standardOf(r.wifiStandard) else "",
                 ageSec = ((nowUs - r.timestamp) / 1_000_000).toInt().coerceAtLeast(0),
+                caps = r.capabilities ?: "",
             )
         }
 

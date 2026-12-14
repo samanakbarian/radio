@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import se.radiosyn.Hub
+import se.radiosyn.data.SignalHistory
+import se.radiosyn.scan.BleClassifier.hex
 import se.radiosyn.Scanner
 import se.radiosyn.estDistance
 import java.util.concurrent.ConcurrentHashMap
@@ -39,6 +41,9 @@ data class BtDevice(
     val packets: Int,
     val tracker: Boolean = false,
     val separated: Boolean = false,
+    val mfr: List<String> = emptyList(),
+    val services: List<String> = emptyList(),
+    val raw: String? = null,
 ) {
     val distance get() = estDistance(rssi, txPower?.let { it - 41 } ?: -59)
 }
@@ -106,6 +111,7 @@ class BluetoothScanner : Scanner {
         val now = System.currentTimeMillis()
         map.entries.removeIf { (_, d) -> now - d.lastSeen > if (d.classic) 90_000 else 40_000 }
         devices.value = map.values.sortedByDescending { it.rssi }
+        devices.value.forEach { if (now - it.lastSeen < 1500) SignalHistory.add("b:" + it.address, it.rssi.toFloat()) }
         if (map.isNotEmpty()) status.value = "${map.size} enheter hörs just nu"
     }
 
@@ -134,6 +140,9 @@ class BluetoothScanner : Scanner {
                 packets = (prev?.packets ?: 0) + 1,
                 tracker = info.tracker,
                 separated = info.separated,
+                mfr = BleClassifier.describeMfr(rec),
+                services = BleClassifier.describeServices(rec),
+                raw = rec?.bytes?.let { b -> b.copyOf(b.indexOfLast { it != 0.toByte() } + 1).hex() },
             )
         }
     }

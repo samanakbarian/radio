@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import se.radiosyn.Scanner
+import se.radiosyn.data.SignalHistory
 
 data class Satellite(
     val system: String,
@@ -20,7 +21,11 @@ data class Satellite(
     val cn0: Float,
     val used: Boolean,
     val freqMhz: Int?,
-)
+    val ephemeris: Boolean = false,
+    val almanac: Boolean = false,
+) {
+    val key get() = "$system|$svid|${freqMhz ?: 0}"
+}
 
 class GnssScanner : Scanner {
     val sats = MutableStateFlow<List<Satellite>>(emptyList())
@@ -35,9 +40,11 @@ class GnssScanner : Scanner {
                 Satellite(
                     name, flag, s.getSvid(i), s.getAzimuthDegrees(i), s.getElevationDegrees(i),
                     s.getCn0DbHz(i), s.usedInFix(i),
-                    if (s.hasCarrierFrequencyHz(i)) (s.getCarrierFrequencyHz(i) / 1e6).toInt() else null
+                    if (s.hasCarrierFrequencyHz(i)) (s.getCarrierFrequencyHz(i) / 1e6).toInt() else null,
+                    s.hasEphemerisData(i), s.hasAlmanacData(i),
                 )
             }
+            sats.value.forEach { SignalHistory.add("s:" + it.key, it.cn0, 2_000) }
             val used = sats.value.count { it.used }
             status.value = "${s.satelliteCount} satelliter hörs, $used används för din position"
         }

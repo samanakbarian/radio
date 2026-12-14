@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -136,7 +137,7 @@ fun ProtectScreen() {
             if (liveTrackers.isEmpty()) Hint("Inga spårare hörs just nu. Tips: AirTags nära sin ägare byter adress var 15:e minut, så samma pryl kan dyka upp flera gånger.")
         }
         items(liveTrackers, key = { "l" + it.address }) { d ->
-            InfoCard {
+            InfoCard(onClick = { Details.open(Detail.Bt(d.address)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.emoji, fontSize = 22.sp)
                     Spacer(Modifier.width(10.dp))
@@ -176,7 +177,7 @@ fun ProtectScreen() {
                 if (apps.isNotEmpty()) {
                     Text("Appar som pratar mest med spårare", fontWeight = FontWeight.SemiBold, color = Pal.text, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     val max = apps.first().third
-                    apps.forEach { (a, n, t) -> BarRow(a, "$t av $n", t.toFloat() / max, Pal.bad) }
+                    apps.forEach { (a, n, t) -> BarRow(a, "$t av $n", t.toFloat() / max, Pal.bad) { Details.open(Detail.App(a)) } }
                 }
             }
         }
@@ -205,8 +206,8 @@ private fun ToggleCard(title: String, text: String, on: Boolean, onChange: (Bool
 }
 
 @Composable
-fun BarRow(label: String, value: String, f: Float, color: Color) {
-    Column(Modifier.padding(vertical = 3.dp)) {
+fun BarRow(label: String, value: String, f: Float, color: Color, onClick: (() -> Unit)? = null) {
+    Column(Modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 3.dp)) {
         Row {
             Text(label, fontSize = 13.sp, color = Pal.text, modifier = Modifier.weight(1f), maxLines = 1)
             Text(value, fontSize = 12.sp, color = Pal.dim)

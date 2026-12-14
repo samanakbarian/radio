@@ -28,6 +28,15 @@ data class DayStat(
     val dns: Int, val trackers: Int, val blocked: Int,
 )
 
+data class DomainStats(
+    val count: Int, val first: Long?, val last: Long?, val blocked: Int,
+    val apps: List<Pair<String, Int>>, val hours: IntArray, val times: List<Long>,
+)
+
+data class AppDomain(val domain: String, val count: Int, val company: String?, val blocked: Int)
+
+data class AppStats(val total: Int, val trackers: Int, val blocked: Int, val domains: List<AppDomain>, val hours: IntArray)
+
 /** Lokal databas. Allt stannar i telefonen och rensas efter 30 dagar. */
 class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "radiosyn.db", null, 1) {
 
@@ -186,6 +195,41 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "radiosyn.db"
     ) { wifiRow(it) }
 
     fun wifiTotal(): Int = query("SELECT COUNT(*) FROM wifi") { it.getInt(0) }.first()
+
+    private val hourExpr = "CAST(strftime('%H', t/1000, 'unixepoch', 'localtime') AS INTEGER)"
+
+    private fun hours(where: String, vararg args: Any): IntArray {
+        val h = IntArray(24)
+        query("SELECT $hourExpr hh, COUNT(*) FROM dns WHERE $where GROUP BY hh", *args) { it.getInt(0) to it.getInt(1) }
+            .forEach { (hh, n) -> if (hh in 0..23) h[hh] = n }
+        return h
+    }
+
+    fun domainStats(domain: String, since: Long): DomainStats {
+        val (n, first, last, bl) = query(
+            "SELECT COUNT(*), MIN(t), MAX(t), IFNULL(SUM(blocked),0) FROM dns WHERE domain=? AND t>=?", domain, since
+        ) { c -> listOf(c.getLong(0), if (c.isNull(1)) -1 else c.getLong(1), if (c.isNull(2)) -1 else c.getLong(2), c.getLong(3)) }.first()
+        val apps = query("SELECT app, COUNT(*) c FROM dns WHERE domain=? AND t>=? GROUP BY app ORDER BY c DESC", domain, since) {
+            it.getString(0) to it.getInt(1)
+        }
+        val times = query("SELECT t FROM dns WHERE domain=? AND t>=? ORDER BY t DESC LIMIT 300", domain, System.currentTimeMillis() - DAY) { it.getLong(0) }
+        return DomainStats(n.toInt(), first.takeIf { it > 0 }, last.takeIf { it > 0 }, bl.toInt(), apps,
+            hours("domain=? AND t>=?", domain, since), times.reversed())
+    }
+
+    fun appStats(app: String, since: Long): AppStats {
+        val (n, tr, bl) = query(
+            "SELECT COUNT(*), IFNULL(SUM(company IS NOT NULL),0), IFNULL(SUM(blocked),0) FROM dns WHERE app=? AND t>=?", app, since
+        ) { Triple(it.getInt(0), it.getInt(1), it.getInt(2)) }.first()
+        val domains = query(
+            "SELECT domain, COUNT(*) c, MAX(company), IFNULL(SUM(blocked),0) FROM dns WHERE app=? AND t>=? GROUP BY domain ORDER BY c DESC LIMIT 60", app, since
+        ) { AppDomain(it.getString(0), it.getInt(1), it.getString(2), it.getInt(3)) }
+        return AppStats(n, tr, bl, domains, hours("app=? AND t>=?", app, since))
+    }
+
+    fun wifiInfo(bssid: String): WifiSeen? = query(
+        "SELECT ssid, bssid, max_rssi, security, days, first_seen FROM wifi WHERE bssid=?", bssid
+    ) { wifiRow(it) }.firstOrNull()
 
     fun daily(since: Long): List<DayStat> {
         val dayExpr = "strftime('%Y-%m-%d', t/1000, 'unixepoch', 'localtime')"

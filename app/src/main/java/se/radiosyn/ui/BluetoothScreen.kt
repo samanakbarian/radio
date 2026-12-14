@@ -29,10 +29,10 @@ fun BluetoothScreen() {
             }
             Spacer(Modifier.height(6.dp))
             Hint("Telefoner, klockor, hörlurar, bilar och spårare ropar hela tiden ut små \"här är jag\"-meddelanden, flera gånger i sekunden. De är öppna för alla, och appen gissar typen utifrån dem. Många enheter byter adress var 15:e minut för att inte kunna spåras.")
-            SectionTitle("Enheter runt dig", "Starkast (närmast) först")
+            SectionTitle("Enheter runt dig", "Starkast (närmast) först · tryck för detaljer")
         }
         items(devs, key = { it.address }) { d ->
-            InfoCard {
+            InfoCard(onClick = { Details.open(Detail.Bt(d.address)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.emoji, fontSize = 22.sp)
                     Spacer(Modifier.width(10.dp))

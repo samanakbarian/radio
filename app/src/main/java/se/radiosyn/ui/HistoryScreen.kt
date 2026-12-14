@@ -2,6 +2,7 @@ package se.radiosyn.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -126,7 +127,7 @@ fun HistoryScreen() {
 
 @Composable
 private fun WifiRow(w: WifiSeen, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { Details.open(Detail.Wifi(w.bssid)) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(colorFor(w.bssid)))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {

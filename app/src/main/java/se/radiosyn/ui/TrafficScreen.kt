@@ -75,7 +75,7 @@ fun TrafficScreen() {
         }
         items(perApp.take(20), key = { "app" + it.first }) { (app, list, domains) ->
             val tr = domains.count { DnsLog.isTracker(it) }
-            InfoCard {
+            InfoCard(onClick = { Details.open(Detail.App(app)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(app, fontWeight = FontWeight.SemiBold, color = Pal.text, modifier = Modifier.weight(1f), maxLines = 1)
                     if (tr > 0) Tag("$tr spårare", Pal.bad)
@@ -86,9 +86,9 @@ fun TrafficScreen() {
                     fontSize = 12.sp, color = Pal.dim, modifier = Modifier.padding(top = 4.dp))
             }
         }
-        if (entries.isNotEmpty()) item { SectionTitle("Senaste uppslag") }
+        if (entries.isNotEmpty()) item { SectionTitle("Senaste uppslag", "Tryck på en rad för att se vad tjänsten gör") }
         items(entries.take(150), key = { "e" + it.time + it.domain + it.type + it.uid }) { e ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().clickable { Details.open(Detail.Domain(e.domain)) }.padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(fmtTime(e.time), fontSize = 11.sp, color = Pal.dim)
                     Spacer(Modifier.width(8.dp))

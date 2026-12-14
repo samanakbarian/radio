@@ -52,7 +52,7 @@ fun WifiScreen() {
                 SectionTitle("6 GHz", "${b6.size} sändare · WiFi 6E/7")
                 ChannelChart(b6, -4f, 236f, listOf(1, 37, 69, 101, 133, 165, 197, 229))
             }
-            SectionTitle("Alla nätverk", "Starkast först")
+            SectionTitle("Alla nätverk", "Starkast först · tryck för detaljer")
         }
         items(aps, key = { it.bssid + it.freq }) { ApRow(it) }
         item { Spacer(Modifier.height(24.dp)) }
@@ -62,7 +62,7 @@ fun WifiScreen() {
 @Composable
 private fun ApRow(ap: WifiAp) {
     val c = colorFor(ap.bssid)
-    InfoCard {
+    InfoCard(onClick = { Details.open(Detail.Wifi(ap.bssid)) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(c))
             Spacer(Modifier.width(8.dp))

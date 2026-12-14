@@ -2,7 +2,7 @@
 
 Android-app som synliggör de osynliga signalerna runt dig:
 
-- **Radar** – alla sändare samlade, med uppskattat avstånd
+- **Radar** – alla sändare samlade, med uppskattat avstånd. Allt går att trycka på för en detaljvy: vad en domän gör och vilka appar som använder den, vad en app pratar med, satelliters avstånd och bana, routerråd, Bluetooth-rådata och mastens mätvärden
 - **Skydd** – spårarvakt i bakgrunden som larmar om en okänd AirTag, Tile, SmartTag eller Google-spårare följer med dig; "varmare/kallare" för att hitta den; spärr av kända annons- och spårningstjänster; integritetsrapport per företag och app
 - **WiFi** – nätverk, kanaler, kryptering och trängsel
 - **Bluetooth** – enheter i närheten och gissad typ (AirTag, hörlurar, klockor …)

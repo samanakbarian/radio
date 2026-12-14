@@ -34,6 +34,40 @@ object BleClassifier {
         0x181D to Triple("Våg", "⚖️", null),
     )
 
+    fun ByteArray.hex(): String = joinToString(" ") { "%02X".format(it) }
+
+    fun company(id: Int) = companies[id]
+
+    fun describeMfr(rec: ScanRecord?): List<String> {
+        val msd = rec?.manufacturerSpecificData ?: return emptyList()
+        return (0 until msd.size()).map { i ->
+            val id = msd.keyAt(i)
+            "0x%04X %s: %s".format(id, companies[id]?.let { "($it)" } ?: "", (msd.valueAt(i) ?: ByteArray(0)).hex())
+        }
+    }
+
+    private val serviceNames = mapOf(
+        0x180A to "Enhetsinformation", 0x180F to "Batteri", 0x1800 to "Generic Access", 0x1801 to "Generic Attribute",
+        0x1802 to "Larm (Immediate Alert)", 0x1803 to "Länkförlust", 0x1804 to "Sändareffekt", 0x1805 to "Klocka",
+        0x184E to "LE Audio", 0x1844 to "Volymkontroll", 0xFE9F to "Google", 0xFEF3 to "Google", 0xFCF1 to "Google",
+        0xFD44 to "Apple", 0xFE95 to "Xiaomi", 0xFEE7 to "Tencent", 0xFE07 to "Sonos",
+    )
+
+    fun describeServices(rec: ScanRecord?): List<String> {
+        if (rec == null) return emptyList()
+        val list = mutableListOf<String>()
+        rec.serviceUuids?.forEach { u ->
+            val short = shortUuid(u)
+            val name = short?.let { services[it]?.first ?: serviceNames[it] }
+            list += (short?.let { "0x%04X".format(it) } ?: u.toString()) + (name?.let { " – $it" } ?: "")
+        }
+        rec.serviceData?.forEach { (u, d) ->
+            val short = shortUuid(u)
+            list += "Data för " + (short?.let { "0x%04X".format(it) } ?: u.toString()) + ": " + (d ?: ByteArray(0)).hex()
+        }
+        return list
+    }
+
     fun shortUuid(p: ParcelUuid): Int? {
         val s = p.uuid.toString()
         return if (s.startsWith("0000") && s.endsWith("-0000-1000-8000-00805f9b34fb"))

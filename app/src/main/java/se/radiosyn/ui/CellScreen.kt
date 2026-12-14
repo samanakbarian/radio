@@ -24,10 +24,10 @@ fun CellScreen() {
             Text(status, fontSize = 13.sp, color = Pal.dim)
             Spacer(Modifier.height(8.dp))
             Hint("Din telefon pratar hela tiden med en mobilmast och lyssnar på grannmasterna för att kunna byta när du rör dig. Samtal och data är krypterade, men masternas signaler syns. \"Avstånd\" kommer från Timing Advance: hur tidigt telefonen måste sända för att signalen ska hinna fram. Det är en riktig mätning, inte en gissning.")
-            SectionTitle("Master", "Den du är ansluten till överst")
+            SectionTitle("Master", "Den du är ansluten till överst · tryck för detaljer")
         }
-        items(cells, key = { it.tech + it.ident + it.band + it.dbm + it.registered }) { c ->
-            InfoCard {
+        items(cells, key = { it.key + it.registered }) { c ->
+            InfoCard(onClick = { Details.open(Detail.Cell(c.key)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("🗼", fontSize = 22.sp)
                     Spacer(Modifier.width(10.dp))

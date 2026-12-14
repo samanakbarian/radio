@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import se.radiosyn.Hub
+import se.radiosyn.data.SignalHistory
 import se.radiosyn.Scanner
 import se.radiosyn.ok
 
@@ -23,7 +24,10 @@ data class CellTower(
     val level: Int,
     val details: List<String>,
     val distanceM: Int?,
-)
+    val freqMhz: Int? = null,
+) {
+    val key get() = "$tech|$ident|$band"
+}
 
 class CellScanner : Scanner {
     val cells = MutableStateFlow<List<CellTower>>(emptyList())
@@ -63,6 +67,7 @@ class CellScanner : Scanner {
     private fun publish(list: List<CellInfo>) {
         cells.value = list.mapNotNull { runCatching { convert(it) }.getOrNull() }
             .sortedWith(compareByDescending<CellTower> { it.registered }.thenByDescending { it.dbm ?: -200 })
+        cells.value.forEach { c -> c.dbm?.let { SignalHistory.add("c:" + c.key, it.toFloat()) } }
         status.value = if (list.isEmpty()) "Ingen mastinformation (inget SIM eller flygplansläge?)"
         else "${list.size} master hörs"
     }
@@ -85,7 +90,7 @@ class CellScanner : Scanner {
             }
             CellTower("4G LTE", ci.isRegistered, op(id.mccString, id.mncString, id.operatorAlphaShort),
                 cid?.toString() ?: "PCI ${id.pci}", band, s.dbm.ok(), s.level, d,
-                s.timingAdvance.ok()?.let { (it * 78.12).toInt() })
+                s.timingAdvance.ok()?.let { (it * 78.12).toInt() }, id.earfcn.ok()?.let { lteFreq(it) })
         }
         is CellInfoNr -> {
             val id = ci.cellIdentity as CellIdentityNr; val s = ci.cellSignalStrength as CellSignalStrengthNr
@@ -101,7 +106,7 @@ class CellScanner : Scanner {
                 s.ssSinr.ok()?.let { add("SINR $it dB") }
             }
             CellTower("5G NR", ci.isRegistered, op(id.mccString, id.mncString, id.operatorAlphaShort?.toString()),
-                nci?.toString() ?: "PCI ${id.pci}", band, s.dbm.ok(), s.level, d, null)
+                nci?.toString() ?: "PCI ${id.pci}", band, s.dbm.ok(), s.level, d, null, id.nrarfcn.ok()?.let { nrFreq(it) })
         }
         is CellInfoWcdma -> {
             val id = ci.cellIdentity; val s = ci.cellSignalStrength
@@ -146,6 +151,19 @@ class CellScanner : Scanner {
             in 37750..38249 -> "B38 (2600 MHz TDD)"
             else -> null
         }
+
+        /** Nedlänksfrekvens i MHz ur EARFCN (3GPP 36.101). */
+        fun lteFreq(e: Int): Int? {
+            val t = listOf(
+                Triple(0..599, 2110.0, 0), Triple(1200..1949, 1805.0, 1200), Triple(2750..3449, 2620.0, 2750),
+                Triple(3450..3799, 925.0, 3450), Triple(6150..6449, 791.0, 6150), Triple(9210..9659, 758.0, 9210),
+                Triple(37750..38249, 2570.0, 37750),
+            ).firstOrNull { e in it.first } ?: return null
+            return (t.second + 0.1 * (e - t.third)).toInt()
+        }
+
+        /** Frekvens i MHz ur NR-ARFCN (3GPP 38.104). */
+        fun nrFreq(a: Int): Int = if (a < 600_000) (a * 0.005).toInt() else (3000 + (a - 600_000) * 0.015).toInt()
 
         fun nrBand(a: Int) = when (a) {
             in 620000..653333 -> "n78 (3,5 GHz)"

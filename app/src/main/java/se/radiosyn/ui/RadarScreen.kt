@@ -2,6 +2,9 @@ package se.radiosyn.ui
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,7 +27,7 @@ import se.radiosyn.Hub
 import se.radiosyn.vpn.DnsLog
 import kotlin.math.*
 
-private data class Blip(val id: String, val label: String, val sub: String, val dist: Double, val color: Color, val size: Float, val far: Boolean = false)
+private data class Blip(val id: String, val label: String, val sub: String, val dist: Double, val color: Color, val size: Float, val far: Boolean = false, val detail: Detail? = null)
 
 private fun frac(d: Double) = (ln(d / 0.3) / ln(150 / 0.3)).toFloat().coerceIn(0f, 1f)
 private fun angleOf(id: String) = ((id.hashCode() and 0x7fffffff) % 360).toFloat()
@@ -41,12 +44,12 @@ fun RadarScreen() {
     val tx by Hub.traffic.txKBs.collectAsState()
 
     val blips = remember(aps, bts, cells) {
-        aps.map { Blip("w" + it.bssid, it.ssid, "WiFi · ${it.band} · ${it.rssi} dBm", it.distance, Pal.wifi, 3f + (it.rssi + 100) / 12f) } +
+        aps.map { Blip("w" + it.bssid, it.ssid, "WiFi · ${it.band} · ${it.rssi} dBm", it.distance, Pal.wifi, 3f + (it.rssi + 100) / 12f, detail = Detail.Wifi(it.bssid)) } +
             bts.map {
                 Blip("b" + it.address, it.name ?: it.kind, "${it.emoji} ${it.kind} · ${it.rssi} dBm", it.distance,
-                    if (it.classic) Pal.classic else Pal.ble, 3f + (it.rssi + 100) / 12f)
+                    if (it.classic) Pal.classic else Pal.ble, 3f + (it.rssi + 100) / 12f, detail = Detail.Bt(it.address))
             } +
-            cells.map { Blip("c" + it.ident + it.tech, "${it.tech} ${it.operator ?: ""}", "Mobilmast · ${it.dbm ?: "?"} dBm", (it.distanceM ?: 2000).toDouble(), Pal.cell, 5f, far = true) }
+            cells.map { Blip("c" + it.key, "${it.tech} ${it.operator ?: ""}", "Mobilmast · ${it.dbm ?: "?"} dBm", (it.distanceM ?: 2000).toDouble(), Pal.cell, 5f, far = true, detail = Detail.Cell(it.key)) }
     }
 
     val sweep by rememberInfiniteTransition(label = "sweep").animateFloat(
@@ -69,7 +72,18 @@ fun RadarScreen() {
             }
         }
         item {
-            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding(vertical = 10.dp)) {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding(vertical = 10.dp).pointerInput(blips) {
+                detectTapGestures { tap ->
+                    val c = Offset(size.width / 2f, size.height / 2f); val r = minOf(size.width, size.height) / 2f * 0.94f
+                    fun pos(b: Blip): Offset {
+                        val rad = Math.toRadians(angleOf(b.id).toDouble()); val rr = if (b.far) r * 0.97f else r * frac(b.dist)
+                        return Offset(c.x + rr * cos(rad).toFloat(), c.y + rr * sin(rad).toFloat())
+                    }
+                    blips.minByOrNull { (pos(it) - tap).getDistance() }?.let { b ->
+                        if ((pos(b) - tap).getDistance() < 30.dp.toPx()) b.detail?.let { Details.open(it) }
+                    }
+                }
+            }) {
                 val c = center
                 val r = size.minDimension / 2 * 0.94f
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF13304A), Color(0xFF0B1220)), c, r), r, c)
@@ -115,11 +129,11 @@ fun RadarScreen() {
                 Legend(Pal.wifi, "WiFi"); Legend(Pal.ble, "Bluetooth LE"); Legend(Pal.classic, "Klassisk BT"); Legend(Pal.cell, "Mobilmast (ytterkant)")
             }
             Spacer(Modifier.height(6.dp))
-            Hint("Du är pricken i mitten. Avståndet räknas fram ur signalstyrkan och är en grov uppskattning – väggar och kroppar dämpar. Riktningen kan en telefon inte mäta, så vinkeln är bara utplacerad för att prickarna inte ska krocka.")
+            Hint("Tryck på en prick för att se vad det är. Du är pricken i mitten. Avståndet räknas fram ur signalstyrkan och är en grov uppskattning – väggar och kroppar dämpar. Riktningen kan en telefon inte mäta, så vinkeln är bara utplacerad för att prickarna inte ska krocka.")
             SectionTitle("Närmast dig just nu")
         }
         items(blips.filter { !it.far }.sortedBy { it.dist }.take(12), key = { it.id }) { b ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { b.detail?.let { Details.open(it) } }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Legend(b.color, "")
                 Column(Modifier.weight(1f)) {
                     Text(b.label, fontSize = 14.sp, color = Pal.text, maxLines = 1)
